@@ -2,40 +2,40 @@
 
 # kb-digest-core
 
-**Compounding long-term memory for your AI coding agents — stored as clean Markdown that humans love to read and agents search in milliseconds.**
+**A local, zero-dependency knowledge engine that turns AI coding sessions into a living Markdown knowledge base — readable by humans, searchable by any agent.**
 
 [![Python >= 3.11](https://img.shields.io/badge/python-%3E%3D3.11-3776AB?logo=python&logoColor=white)](pyproject.toml)
-[![Zero Dependencies](https://img.shields.io/badge/dependencies-zero%20(stdlib)-059669)](#why-developers-switch-to-kb-digest-core)
-[![Platforms](https://img.shields.io/badge/platforms-macOS%20%7C%20Linux%20%7C%20Windows-475569)](#get-running-in-30-seconds)
-[![Homebrew Tap](https://img.shields.io/badge/homebrew-xingyu--shi%2Ftap-FBB040?logo=homebrew&logoColor=white)](#get-running-in-30-seconds)
+[![Zero Dependencies](https://img.shields.io/badge/dependencies-zero%20(stdlib)-059669)](#key-features)
+[![Platforms](https://img.shields.io/badge/platforms-macOS%20%7C%20Linux%20%7C%20Windows-475569)](#quick-start)
+[![Homebrew Tap](https://img.shields.io/badge/homebrew-xingyu--shi%2Ftap-FBB040?logo=homebrew&logoColor=white)](#quick-start)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
 **English** | [简体中文](README.zh-CN.md)
 
-[See It in Action](#see-it-in-action) · [Quick Start](#get-running-in-30-seconds) · [Commands](#everyday-commands) · [How It Works](#how-it-works) · [Numbers](#proven-numbers) · [Docs](#documentation)
+[Key Features](#key-features) · [Quick Example](#quick-example) · [Quick Start](#quick-start) · [Everyday Commands](#everyday-commands) · [How It Works](#how-it-works) · [Benchmarks](#benchmarks) · [Docs](#documentation)
 
 </div>
 
 ---
 
-## Stop Re-Explaining Your Own Codebase
+## What It Does
 
-You spend 40 minutes tracking down a subtle bug with Claude Code. Tomorrow you open Codex — or a fresh tab — and it has total amnesia. Meanwhile, your sharpest architectural decisions and debugging gotchas stay buried inside dead chat logs spread across four different agents.
+Useful design decisions, debugging findings, and project conventions naturally show up during AI coding sessions — then stay scattered across separate chat histories.
 
-**Code normally. `kb-digest-core` turns those sessions into living documentation automatically — so every agent remembers tomorrow what you solved today.**
+`kb-digest-core` runs quietly in the background to distill those conversations into concise, linked Markdown files, updating existing articles when topics evolve so both you and your agents share one reliable knowledge base.
 
-1. **Code normally** across Pi, Codex, Claude Code, or Antigravity.
-2. **Distills automatically** in the background — reading existing articles first, patching the right page instead of duplicating it, and keeping secrets out of shared docs.
-3. **Every agent remembers** via instant local search or citation-verified answers, while you read and edit the exact same plain Markdown files.
+1. **Work as usual** across Pi, Codex, Claude Code, or Antigravity.
+2. **Compile in the background** — reads existing notes first, patches the right page instead of duplicating it, and keeps secrets out of shared docs.
+3. **Search from anywhere** — fast local lookups or citation-verified answers in your terminal or inside any agent.
 
-## Why Developers Switch to `kb-digest-core`
+## Key Features
 
-- **Dual-readable Markdown, zero lock-in** — Plain `.md` files with YAML frontmatter and `[[wikilinks]]`. Browse and edit them in Obsidian, VS Code, Logseq, or Git PRs. No opaque cloud memory, no vector DB to babysit.
-- **Compounding knowledge, not append-only noise** — Read-before-edit checks and anti-duplication gates fold new findings into existing docs (**-83%** unnecessary new files, **-51%** redundant writes) instead of dumping raw chat transcripts into a graveyard folder.
-- **Safe enough for shared team KBs** — Redacts secrets before LLM calls, splits private notes (`personal/`) from shared docs (`cairn/`) with an independent fail-closed safety critic, and records every edit as a diffable monthly SQLite audit trail.
-- **Zero dependencies, works with every agent** — Pure Python `>= 3.11` standard library (`0` third-party packages). Runs locally on macOS, Linux, and Windows, or embeds directly into a shared team chat gateway with folder-level RBAC.
+- **Dual-readable Markdown, zero lock-in** — Plain `.md` files with YAML frontmatter and `[[wikilinks]]`. Browse and edit them in Obsidian, VS Code, Logseq, or Git PRs, with no cloud memory service or vector DB to manage.
+- **Updates instead of append-only noise** — Read-before-edit checks and anti-duplication gates fold new findings into existing docs (**-83%** unnecessary new files, **-51%** redundant writes) rather than accumulating raw transcripts.
+- **Built-in privacy & safety** — Redacts secrets before LLM calls, separates private notes (`personal/`) from shared docs (`cairn/`) via an independent fail-closed safety critic, and logs every change as a diffable monthly SQLite audit trail.
+- **Zero dependencies, multi-agent ready** — Pure Python `>= 3.11` standard library (`0` third-party packages). Runs standalone on macOS, Linux, and Windows, or embeds cleanly into a team chat gateway with folder-level RBAC.
 
-## See It in Action
+## Quick Example
 
 ```bash
 # 1. Background ticks quietly keep your KB up to date
@@ -56,7 +56,7 @@ $ kb-digest search "why did queue retries pause?" --mode answer --scope all --ag
 $ kb-digest read "cairn:projects/payments/retries.md" --focus "backoff" --budget 4000
 ```
 
-## Get Running in 30 Seconds
+## Quick Start
 
 ### Homebrew (macOS / Linux — Recommended)
 
@@ -128,7 +128,7 @@ kb-digest install --interval 300        # Install or refresh background schedule
 
 Open [`docs/architecture.html`](docs/architecture.html) locally in a browser for an interactive flow explorer, or see [`docs/HANDBOOK.md`](docs/HANDBOOK.md) for full configuration and troubleshooting.
 
-## Proven Numbers
+## Benchmarks
 
 Measured on `2026-12-29` (frontier flash model, `pi`, `low` thinking):
 

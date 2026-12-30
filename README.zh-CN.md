@@ -2,40 +2,40 @@
 
 # kb-digest-core
 
-**让你的 AI 编程 Agent 拥有持续复利的长期记忆 —— 沉淀为人爱读、AI 毫秒级精准检索的纯文本 Markdown 知识库。**
+**本地运行、零依赖的知识库整理与检索引擎 —— 将 AI 编程会话持续沉淀为人可读、Agent 可快速检索的纯文本 Markdown 知识库。**
 
 [![Python >= 3.11](https://img.shields.io/badge/python-%3E%3D3.11-3776AB?logo=python&logoColor=white)](pyproject.toml)
-[![零依赖](https://img.shields.io/badge/dependencies-zero%20(stdlib)-059669)](#为什么开发者会切到-kb-digest-core)
-[![支持平台](https://img.shields.io/badge/platforms-macOS%20%7C%20Linux%20%7C%20Windows-475569)](#30-秒跑起来)
-[![Homebrew Tap](https://img.shields.io/badge/homebrew-xingyu--shi%2Ftap-FBB040?logo=homebrew&logoColor=white)](#30-秒跑起来)
+[![零依赖](https://img.shields.io/badge/dependencies-zero%20(stdlib)-059669)](#核心特点)
+[![支持平台](https://img.shields.io/badge/platforms-macOS%20%7C%20Linux%20%7C%20Windows-475569)](#快速开始)
+[![Homebrew Tap](https://img.shields.io/badge/homebrew-xingyu--shi%2Ftap-FBB040?logo=homebrew&logoColor=white)](#快速开始)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
 [English](README.md) | **简体中文**
 
-[实际体验](#实际体验) · [30 秒跑起来](#30-秒跑起来) · [日常命令](#日常命令) · [工作原理](#工作原理) · [实测数据](#实测数据) · [文档索引](#文档索引)
+[核心特点](#核心特点) · [使用示例](#使用示例) · [快速开始](#快速开始) · [常用命令](#常用命令) · [工作原理](#工作原理) · [实测参考](#实测参考) · [文档索引](#文档索引)
 
 </div>
 
 ---
 
-## 别再把同一套架构给 AI 讲第二遍
+## 它做什么
 
-昨天在 Claude Code 里花了 40 分钟排查完一个棘手 Bug；今天换个新对话，或者切到 Codex，它又彻底失忆。你最值钱的工程决策和踩坑经验，就这样沉死在几个 Agent 各自的聊天记录里。
+平时在和 AI 结对编程时，设计决策、排查结论和项目约定会自然出现在对话里，但分散在各个工具的历史记录中，后续很难再找回或复用。
 
-**照常写代码，`kb-digest-core` 会在后台把对话沉淀成持续演进的文档 —— 今天解决的问题，明天每一个 Agent 都记得。**
+`kb-digest-core` 会在后台把这些会话整理成结构清晰、互相链接的 Markdown 文档，并在主题演进时直接更新既有文章，方便你和不同的 Agent 共用同一份知识库。
 
-1. **照常写代码**：继续用你顺手的 Pi、Codex、Claude Code 或 Antigravity。
-2. **后台自动沉淀**：先读既有文档再做增量修改，不乱建重复草稿，自动把敏感内容拦在共享目录之外。
-3. **所有 Agent 共享记忆**：毫秒级本地检索或带引用校验的问答，同时你读写的还是最纯粹的 Markdown 文件。
+1. **照常工作**：继续使用 Pi、Codex、Claude Code 或 Antigravity。
+2. **后台自动沉淀**：先读已有文档再做增量修改，尽量减少重复新建，并避免敏感内容进入共享目录。
+3. **随处快速检索**：在终端或 Agent 中毫秒级查文档，或获取附带引用校验的回答。
 
-## 为什么开发者会切到 `kb-digest-core`？
+## 核心特点
 
-- **人机双读的 Markdown，无工具锁定** — 纯 `.md` + YAML frontmatter + `[[wikilink]]`。想用 Obsidian、VS Code、Logseq 还是直接提 Git PR 都行 —— 没有黑盒云端记忆，也不用养一套向量数据库。
-- **知识持续复利，不是聊天记录垃圾场** — 强制“先读后改”和重复新建门禁，把新结论精准合进原文（**非必要新建 -83%**，**冗余写入 -51%**），而不是把原始对话一股脑往文件夹里堆。
-- **安全到敢放进团队共享库** — 调用 LLM 前先脱敏；独立 fail-closed 安全评审严格区分个人笔记（`personal/`）和团队共享库（`cairn/`）；每次修改都留有可 diff 的按月 SQLite 审计记录。
-- **零依赖，通吃主流 Agent** — 纯 Python `>= 3.11` 标准库（`0` 第三方包）。既能在 macOS / Linux / Windows 本地独立跑，也能直接嵌进团队群聊网关（带目录级 RBAC）。
+- **人机双读的 Markdown，无工具锁定** — 纯 `.md` + YAML frontmatter + `[[wikilink]]`。可用 Obsidian、VS Code、Logseq 或 Git PR 直接浏览与编辑，无需云端记忆服务或额外维护向量数据库。
+- **持续更新而非原始记录堆积** — 结合“先读后改”和重复新建门禁，将新结论并入已有文章（**非必要新建 -83%**，**冗余写入 -51%**），保持知识库整洁。
+- **内建隐私与安全边界** — 调用 LLM 前先做脱敏；通过独立的 fail-closed 安全评审隔离个人笔记（`personal/`）和团队共享库（`cairn/`）；每次写入都记录为可 diff 的按月 SQLite 审计日志。
+- **零依赖，适配多个 Agent** — 纯 Python `>= 3.11` 标准库（`0` 第三方包）。既可在 macOS / Linux / Windows 本地独立运行，也可嵌入团队群聊网关（带目录级 RBAC）。
 
-## 实际体验
+## 使用示例
 
 ```bash
 # 1. 后台定时静默整理，随时一眼看进度
@@ -56,7 +56,7 @@ $ kb-digest search "队列重试为什么暂停了？" --mode answer --scope all
 $ kb-digest read "cairn:projects/payments/retries.md" --focus "backoff" --budget 4000
 ```
 
-## 30 秒跑起来
+## 快速开始
 
 ### Homebrew（macOS / Linux，推荐）
 
@@ -93,7 +93,7 @@ python3 -m kb_digest_core.cli setup
 | **输出内容** | 共享团队库（`cairn/`）、个人笔记（`personal/`）、任务看板（`tasks/`）、月度周报（`weekly/`）、学习与画像笔记 |
 | **后台调度** | macOS `LaunchAgent`、Windows 计划任务（`schtasks`）、Linux `cron` / `systemd` 模板 |
 
-## 日常命令
+## 常用命令
 
 ```bash
 # 检索与切片读取
@@ -128,7 +128,7 @@ kb-digest install --interval 300        # 安装或刷新后台定时任务
 
 本地用浏览器打开 [`docs/architecture.zh-CN.html`](docs/architecture.zh-CN.html) 可交互式查看数据流；完整配置参考与排障指南见 [`docs/HANDBOOK.md`](docs/HANDBOOK.md)。
 
-## 实测数据
+## 实测参考
 
 测于 `2026-12-29`（前沿 flash 模型，`pi`，`low` thinking）：
 
