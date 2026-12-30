@@ -217,7 +217,7 @@ python3 -m kb_digest_core.cli setup
 `setup` 提供纯标准库跨平台箭头键 TUI（`↑/↓` 移动、`Space` 勾选、`a`/`n` 全选或清空、`/` 实时过滤、`Enter` 确认；非 TTY 环境自动回退数字菜单），包含 6 个步骤：
 
 1. **`[1/6] Environment Precheck`**：校验 Python 版本与主目录 `~/.kb-digest/`。
-2. **`[2/6] Obsidian Vault & kb-config.json`**：探测或创建 `kb-config.json`（含 `vault_path` 与命名空间）；若检测到旧版 v1 配置，自动执行 v1→v2 迁移（保留 `.v1.bak` 备份，`common` → `cairn`）。
+2. **`[2/6] Knowledge Base Directory & kb-config.json`**：探测或创建 `kb-config.json`（不依赖 Obsidian，任意纯 Markdown 目录即可；目录缺失时会提示一键创建并初始化 `cairn/`、`personal/` 及各自 `index.md` / `log.md`）；若检测到旧版 v1 配置，自动执行 v1→v2 迁移（保留 `.v1.bak` 备份，`common` → `cairn`）。
 3. **`[3/6] Digest Engine: LLM & Agent Runtime`**：实时探测 `pi --list-models` 与可用 Runtime（`auto`/`pi`/`openai`/`claude`/`codex`），选择后端、模型与模型感知的 `agent_digest` Thinking 等级（DeepSeek 推荐 `high`，其余默认 `medium`）。
 4. **`[4/6] Coding Agents & Channels`**：多选安装 2 个内置 KB 技能（`kb`、`kb-digest`）的目标 Agent（并自动清理旧版受管退役技能）、自动探测工作目录与 `git config --get user.name`、开关 4 个可选通道。
 5. **`[5/6] Write Safety Mode & Triggers`**：默认开箱即用模式为 **`full`**（可切为 `shadow` / `personal` / `update-only`），配置双触发与 `require_human_new_evidence`。

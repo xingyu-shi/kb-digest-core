@@ -1,6 +1,6 @@
 ---
 name: kb
-description: "Search and retrieve knowledge from the team Obsidian knowledge base (Cairn for shareable + Personal for private). Use whenever the user asks 'do I have notes on X', 'have we solved this before', 'what was that decision about Y', asks for active TODOs, follow-up actions, task status, ETAs, delegated work, or tasks by service/member, references a service name from the KB Coverage section in CLAUDE.md, mentions a ticket ID (PROJ-*, OPS-*), or says '我之前是不是处理过' / '上次那个方案' / 'check kb for'. Triggers: '/kb' and '/kb [query]'. Supports --scope (cairn|personal|all)."
+description: "Search and retrieve knowledge from the team Markdown knowledge base (Obsidian-compatible; Cairn for shareable + Personal for private). Use whenever the user asks 'do I have notes on X', 'have we solved this before', 'what was that decision about Y', asks for active TODOs, follow-up actions, task status, ETAs, delegated work, or tasks by service/member, references a service name from the KB Coverage section in CLAUDE.md, mentions a ticket ID (PROJ-*, OPS-*), or says '我之前是不是处理过' / '上次那个方案' / 'check kb for'. Triggers: '/kb' and '/kb [query]'. Supports --scope (cairn|personal|all)."
 ---
 
 # KB — Knowledge Base Search

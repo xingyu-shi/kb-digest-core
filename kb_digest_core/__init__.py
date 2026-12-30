@@ -22,6 +22,7 @@ from .agent_runtime import (
 )
 from .agents import (
     RETIRED_KB_SKILL_NAMES,
+    ensure_kb_layout,
     migrate_kb_config_v1_to_v2,
     stable_install_root,
     stable_python_executable,
@@ -134,6 +135,7 @@ __all__ = [
     "default_home_dir",
     "default_kb_config_path",
     "detect_available_runtimes",
+    "ensure_kb_layout",
     "evaluate_critic_verdicts",
     "has_completion_evidence",
     "inspect_due_queue",

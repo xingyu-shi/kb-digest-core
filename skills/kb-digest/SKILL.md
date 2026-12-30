@@ -1,13 +1,13 @@
 ---
 name: kb-digest
-description: "Compile the current conversation into the team Obsidian knowledge base and personal work logs. Use when the user says 'save this', 'remember this', 'digest', 'summarize to kb', '记一下', '存进 kb'; at the end of significant working sessions; or when the conversation produced reusable knowledge, weekly-report material, follow-up actions, TODOs, blockers, task progress/status updates, or completed work. Default routes shareable knowledge to cairn/; private weekly/task/profile/raw content to personal/."
+description: "Compile the current conversation into the team Markdown knowledge base (Obsidian-compatible) and personal work logs. Use when the user says 'save this', 'remember this', 'digest', 'summarize to kb', '记一下', '存进 kb'; at the end of significant working sessions; or when the conversation produced reusable knowledge, weekly-report material, follow-up actions, TODOs, blockers, task progress/status updates, or completed work. Default routes shareable knowledge to cairn/; private weekly/task/profile/raw content to personal/."
 ---
 
 # KB Digest — Conversation Knowledge Compiler
 
-Extract knowledge from the current conversation and compile it into two persistent, human-readable markdown knowledge bases. Both live inside an Obsidian vault — output must be clean, interlinked markdown that renders well in Obsidian.
+Extract knowledge from the current conversation and compile it into two persistent, human-readable markdown knowledge bases. Both are plain Markdown directories with YAML frontmatter and `[[wikilinks]]` — clean, interlinked Markdown readable in VS Code, Git, Obsidian, or any editor.
 
-Core principle: **You write and maintain the kb; the human reads and browses in Obsidian.**
+Core principle: **You write and maintain the kb; the human reads and browses the Markdown files in their preferred editor (VS Code, Git, Obsidian, etc.).**
 
 Resolve `SKILL_DIR` to the directory containing this skill's actual `SKILL.md` (follow a slash-command symlink). Commands below use `KB_TOOLS="$SKILL_DIR/../kb/scripts/kb-tools.py"`. Both helpers ship with this skill family and resolve the same KB regardless of the active harness.
 

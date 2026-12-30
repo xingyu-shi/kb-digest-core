@@ -457,14 +457,75 @@ def _normalize_target_path(raw: str) -> str:
         return os.path.normpath(os.path.expanduser(raw))
 
 
+def _validate_kb_root_path(root: Path, *, home_dir: Path | None = None) -> Path:
+    resolved = root.expanduser().resolve()
+    home_res = Path.home().resolve()
+    if resolved == Path(resolved.anchor) or resolved == home_res:
+        raise Deferred(f"unsafe-kb-dir:{resolved}")
+    if home_dir is not None:
+        hd = home_dir.expanduser().resolve()
+        if resolved == hd or resolved.is_relative_to(hd):
+            raise Deferred(f"unsafe-kb-dir:{resolved}")
+    return resolved
+
+
+def ensure_kb_layout(
+    kb_root: Path,
+    kb_cfg: dict[str, Any] | None = None,
+    *,
+    home_dir: Path | None = None,
+) -> dict[str, list[str]]:
+    """Idempotently create a plain Markdown KB directory plus namespace `index.md` / `log.md` files."""
+    root = _validate_kb_root_path(kb_root, home_dir=home_dir)
+    created_dirs: list[str] = []
+    created_files: list[str] = []
+    if not root.exists():
+        root.mkdir(parents=True, exist_ok=True)
+        created_dirs.append(str(root))
+    elif not root.is_dir():
+        raise Deferred(f"kb-dir-not-a-directory:{root}")
+
+    raw_ns = (kb_cfg or {}).get("namespaces") if isinstance(kb_cfg, dict) else None
+    namespaces = (
+        raw_ns
+        if isinstance(raw_ns, dict) and raw_ns
+        else {
+            "cairn": {"label": "Cairn", "path": "cairn"},
+            "personal": {"label": "Personal", "path": "personal"},
+        }
+    )
+    for ns_name, ns_meta in namespaces.items():
+        if not isinstance(ns_meta, dict) or not ns_meta.get("path"):
+            continue
+        ns_dir = (root / str(ns_meta["path"])).resolve()
+        if not ns_dir.is_relative_to(root):
+            raise Deferred(f"unsafe-namespace-path:{ns_dir}")
+        if not ns_dir.exists():
+            ns_dir.mkdir(parents=True, exist_ok=True)
+            created_dirs.append(str(ns_dir))
+        elif not ns_dir.is_dir():
+            raise Deferred(f"namespace-path-not-a-directory:{ns_dir}")
+        label = str(ns_meta.get("label") or ns_name.title())
+        for fname, content in (("index.md", f"# {label} Index\n"), ("log.md", f"# {label} Log\n")):
+            fp = ns_dir / fname
+            if not fp.exists() and not fp.is_symlink():
+                atomic_write_text(fp, content, mode=0o644)
+                created_files.append(str(fp))
+    return {"created_dirs": created_dirs, "created_files": created_files}
+
+
 def build_default_kb_config(
     vault_path: Path,
     *,
     capability_targets: list[dict[str, Any]] | None = None,
     git_remote: str | None = None,
+    create_if_missing: bool = False,
 ) -> dict[str, Any]:
-    """Build a standalone v2 `kb-config.json` without creating the Vault directory."""
+    """Build a standalone v2 `kb-config.json` (optionally creating the plain Markdown KB dir if missing)."""
     resolved = vault_path.expanduser().resolve()
+    if create_if_missing and not resolved.exists():
+        _validate_kb_root_path(resolved)
+        resolved.mkdir(parents=True, exist_ok=True)
     if not resolved.is_dir():
         raise Deferred(f"vault-dir-not-found:{resolved}")
     return {

@@ -20,7 +20,9 @@ from .agent_runtime import _is_exec_available, detect_available_runtimes
 from .agents import (
     BUILTIN_AGENTS,
     CLI_SHIM_MARKER,
+    build_default_kb_config,
     detect_local_agents,
+    ensure_kb_layout,
     find_bundled_skills_dir,
     inspect_agent_skills,
     install_agent_skills,
@@ -29,6 +31,7 @@ from .agents import (
     stable_install_root,
     stable_python_executable,
     sync_capability_targets,
+    write_kb_config,
 )
 from .audit import MonthlyAuditStore
 from .common import Deferred, Failed, atomic_write_text
@@ -260,6 +263,11 @@ def cmd_init(args, state_dir: Path) -> int:
     exact = tuple(Path(p).expanduser() for p in (args.exact_cwd or [str(Path.home())]))
     ag_cwd = Path(args.antigravity_cwd).expanduser() if args.antigravity_cwd else None
     kb_cfg_path = Path(args.kb_config).expanduser() if args.kb_config else default_kb_config_path(state_dir)
+    if args.kb_dir:
+        kb_dir = Path(args.kb_dir).expanduser().resolve()
+        ensure_kb_layout(kb_dir, home_dir=state_dir)
+        if not kb_cfg_path.is_file() or args.force:
+            write_kb_config(kb_cfg_path, build_default_kb_config(kb_dir))
     cfg = DigestConfig(
         enabled=True,
         activated_at=time.time() if args.from_now else 0.0,
@@ -1086,6 +1094,7 @@ def main(argv: list[str] | None = None) -> int:
 
     p_init = sub.add_parser("init", help="Non-interactive init of standalone home and config.json")
     p_init.add_argument("--kb-config", help="Optional custom path to kb-config.json")
+    p_init.add_argument("--kb-dir", help="Optional plain Markdown KB directory; creates kb-config.json and cairn/personal layout if missing")
     p_init.add_argument("--backend", default="openai-compat", choices=VALID_BACKENDS)
     p_init.add_argument("--model", default="gpt-4o-mini")
     p_init.add_argument("--openai-base-url", default="https://api.openai.com/v1")

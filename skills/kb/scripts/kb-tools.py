@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """KB Tools — structured metadata extraction, lint, and index regeneration for
-Obsidian knowledge bases.
+Markdown knowledge bases (Obsidian-compatible).
 
 Subcommands:
   config       Inspect/validate ~/.kb-digest/kb-config.json (or $KB_CONFIG_PATH)
@@ -55,7 +55,7 @@ DEFAULT_CAPABILITY_TARGETS = []
 # always reads the actual config file. Kept here so they have a single home.
 DEFAULT_CONFIG = {
     "version": 2,
-    "vault_path": "~/Documents/Obsidian",
+    "vault_path": "~/kb",
     "capability_targets": DEFAULT_CAPABILITY_TARGETS,
     "namespaces": {
         "cairn": {
@@ -2312,7 +2312,7 @@ def _quiet_summary(command: str, result: dict) -> dict:
 def main():
     parser = argparse.ArgumentParser(
         description="KB Tools — metadata extraction, lint, and index regeneration "
-        "for Obsidian knowledge bases. Reads $KB_CONFIG_PATH or ~/.kb-digest/kb-config.json.",
+        "for Markdown knowledge bases (Obsidian-compatible). Reads $KB_CONFIG_PATH or ~/.kb-digest/kb-config.json.",
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
     sub = parser.add_subparsers(dest="command", required=True)

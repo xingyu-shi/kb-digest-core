@@ -31,6 +31,7 @@ from .agents import (
     BUILTIN_AGENTS,
     build_default_kb_config,
     detect_local_agents,
+    ensure_kb_layout,
     find_bundled_skills_dir,
     format_agent_permission_hints,
     install_agent_skills,
@@ -1276,6 +1277,17 @@ def _ask_openai_preset(
     return base_url, api_key_env, model
 
 
+def _default_kb_dir() -> Path:
+    """Pick a clean default plain-Markdown KB path without requiring Obsidian."""
+    home_kb = Path.home() / "kb"
+    if home_kb.is_dir():
+        return home_kb
+    obs_dir = Path.home() / "Documents" / "Obsidian"
+    if obs_dir.is_dir():
+        return obs_dir
+    return home_kb
+
+
 def run_setup_wizard(
     *,
     home_dir: Path,
@@ -1325,28 +1337,38 @@ def run_setup_wizard(
         if _ask_yes_no(input_fn, f"Found legacy {leg_kb}. Copy its vault config to {kb_cfg_path}?", default=True):
             imported_kb_data = json.loads(leg_kb.read_text(encoding="utf-8"))
 
-    # Step 2: Vault & standalone kb-config.json
-    print_fn("\n[2/6] Obsidian Vault & kb-config.json")
+    # Step 2: Plain Markdown KB directory & standalone kb-config.json (Obsidian optional)
+    print_fn("\n[2/6] Knowledge Base Directory & kb-config.json")
+    print_fn("  (Plain Markdown folder — works with VS Code, Git, Obsidian, or any editor; Obsidian is NOT required.)")
+    pre_layout_res: dict[str, list[str]] = {"created_dirs": [], "created_files": []}
     if kb_cfg_path.is_file():
         print_fn(f"  Using existing {kb_cfg_path}")
     elif imported_kb_data is not None:
         v_str = str(imported_kb_data.get("vault_path") or imported_kb_data.get("vault") or "")
         if not v_str or not Path(v_str).expanduser().is_dir():
-            v_str = _ask(input_fn, "Vault directory path (must already exist)", v_str)
+            v_str = _ask(input_fn, "Knowledge base directory path (will be created if missing)", v_str)
         vp = Path(v_str).expanduser().resolve()
-        if not vp.is_dir():
+        if not vp.exists():
+            if not _ask_yes_no(input_fn, f"Directory {vp} does not exist yet. Create it now?", default=True):
+                raise Deferred(f"vault-dir-not-found:{vp}")
+            pre_layout_res = ensure_kb_layout(vp, imported_kb_data, home_dir=home_dir)
+        elif not vp.is_dir():
             raise Deferred(f"vault-dir-not-found:{vp}")
         imported_kb_data["vault_path"] = str(vp)
         write_kb_config(kb_cfg_path, imported_kb_data)
-        print_fn(f"  Migrated -> {kb_cfg_path} (vault={vp})")
+        print_fn(f"  Migrated -> {kb_cfg_path} (kb_dir={vp})")
     else:
-        default_vault = str(Path.home() / "Documents/Obsidian")
-        v_str = _ask(input_fn, "Obsidian Vault directory path (must already exist)", default_vault)
+        default_kb = str(_default_kb_dir())
+        v_str = _ask(input_fn, "Knowledge base directory path (will be created if missing)", default_kb)
         vp = Path(v_str).expanduser().resolve()
-        if not vp.is_dir():
+        if not vp.exists():
+            if not _ask_yes_no(input_fn, f"Directory {vp} does not exist yet. Create it now?", default=True):
+                raise Deferred(f"vault-dir-not-found:{vp}")
+            pre_layout_res = ensure_kb_layout(vp, home_dir=home_dir)
+        elif not vp.is_dir():
             raise Deferred(f"vault-dir-not-found:{vp}")
         write_kb_config(kb_cfg_path, build_default_kb_config(vp))
-        print_fn(f"  Created -> {kb_cfg_path} (vault={vp})")
+        print_fn(f"  Created -> {kb_cfg_path} (kb_dir={vp})")
 
     mig_res = migrate_kb_config_v1_to_v2(kb_cfg_path)
     if mig_res.get("blocked"):
@@ -1358,6 +1380,19 @@ def run_setup_wizard(
         )
         if mig_res.get("renamed_dir"):
             print_fn(f"    Renamed directory: {mig_res['renamed_dir']}")
+
+    kb_cfg_obj = json.loads(kb_cfg_path.read_text(encoding="utf-8"))
+    kb_root_path = Path(str(kb_cfg_obj.get("vault_path") or kb_cfg_obj.get("vault") or "")).expanduser().resolve()
+    post_layout_res = ensure_kb_layout(kb_root_path, kb_cfg_obj, home_dir=home_dir)
+    layout_res = {
+        "created_dirs": list(dict.fromkeys([*pre_layout_res["created_dirs"], *post_layout_res["created_dirs"]])),
+        "created_files": list(dict.fromkeys([*pre_layout_res["created_files"], *post_layout_res["created_files"]])),
+    }
+    if layout_res["created_dirs"] or layout_res["created_files"]:
+        print_fn(
+            f"  Initialized Markdown KB layout: {len(layout_res['created_dirs'])} dir(s), "
+            f"{len(layout_res['created_files'])} starter file(s)"
+        )
 
     kb_roots = resolve_kb_roots(kb_cfg_path, ("cairn", "personal"))
     print_fn("  Resolved namespaces: " + ", ".join(f"{k}={v}" for k, v in kb_roots.items()))
@@ -1691,6 +1726,7 @@ def run_setup_wizard(
         "permission_hints": hints,
         "cli_shim": shim_res,
         "kb_config_migration": mig_res,
+        "kb_layout_initialized": layout_res,
         "scheduler": scheduler_result,
         "legacy_config_detected": str(leg_cfg) if leg_cfg.is_file() else None,
     }

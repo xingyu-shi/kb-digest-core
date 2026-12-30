@@ -4509,6 +4509,105 @@ class TestDualTriggerPipelineAndCLI(unittest.TestCase):
             self.assertIn("8443", r3["answer"])
             self.assertEqual(r3["citations"], [alpha_ref])
 
+    def test_setup_and_init_without_obsidian_auto_scaffolds_plain_markdown_kb(self):
+        import unittest.mock as mock
+        from kb_digest_core.agents import ensure_kb_layout
+        from kb_digest_core.ux import run_setup_wizard
+
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            home_dir = root / "kb_home"
+            code_dir = root / "code"
+            code_dir.mkdir()
+            kb_dir = root / "plain-kb"  # intentionally does NOT exist yet
+            lines_out: list[str] = []
+            prompts_seen: list[str] = []
+
+            answers = iter([
+                str(kb_dir),                        # KB dir (non-existent)
+                "y",                                # Create it now?
+                "2",                                # Preset: openai
+                "0", "https://example.invalid/v1",  # Custom endpoint URL
+                "0", "TEST_DUMMY_ENV_NAME",         # Custom env var NAME
+                "0", "gpt-test",                    # Custom model ID
+                "",                                 # Thinking level default
+                "0",                                # Install agents: none
+                "1,2",                              # Session sources
+                str(code_dir),                      # Allowed cwd
+                "Plain User",                       # Owner name
+                "1",                                # Optional channels: tasks
+                "n",                                # require_human_new_evidence
+                "1",                                # Write mode: full
+                "y",                                # from_now
+                "1",                                # Trigger cadence: standard
+            ])
+
+            def _fake_input(prompt: str) -> str:
+                prompts_seen.append(prompt)
+                return next(answers)
+
+            with mock.patch.dict(os.environ, {"TEST_DUMMY_ENV_NAME": "dummy-never-saved"}):
+                res = run_setup_wizard(
+                    home_dir=home_dir,
+                    input_fn=_fake_input,
+                    print_fn=lines_out.append,
+                    detect_runtimes_fn=lambda _c: {"openai": {"available": True}},
+                    detect_agents_fn=lambda: {"codex": {"present": True, "session_files": 1}},
+                    legacy_kb_config_path=root / "no-legacy-kb.json",
+                    legacy_config_path=root / "no-legacy-cfg.json",
+                )
+
+            out_txt = "\n".join(lines_out)
+            self.assertIn("Obsidian is NOT required", out_txt)
+            self.assertFalse(any("Obsidian Vault directory path" in p for p in prompts_seen))
+            self.assertTrue(kb_dir.is_dir())
+            for rel in ("cairn", "personal", "cairn/index.md", "cairn/log.md", "personal/index.md", "personal/log.md"):
+                self.assertTrue((kb_dir / rel).exists(), f"missing {rel}")
+            self.assertTrue(res["kb_layout_initialized"]["created_dirs"])
+            self.assertEqual(len(res["kb_layout_initialized"]["created_files"]), 4)
+
+            # kb-tools.py doctor passes cleanly against the auto-scaffolded plain Markdown KB
+            kb_tools = ROOT_DIR / "skills" / "kb" / "scripts" / "kb-tools.py"
+            proc = subprocess.run(
+                [sys.executable, "-B", str(kb_tools), "doctor"],
+                env={**os.environ, "KB_CONFIG_PATH": str(home_dir / "kb-config.json")},
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertEqual(proc.returncode, 0, proc.stderr + proc.stdout)
+            self.assertTrue(json.loads(proc.stdout)["ok"])
+
+            # Idempotency: existing index.md content is NEVER overwritten
+            idx_path = kb_dir / "cairn" / "index.md"
+            idx_path.write_text("# Custom Cairn Index\n- [[keep-me]]\n", encoding="utf-8")
+            again = ensure_kb_layout(kb_dir, home_dir=home_dir)
+            self.assertEqual(again["created_dirs"], [])
+            self.assertEqual(again["created_files"], [])
+            self.assertIn("[[keep-me]]", idx_path.read_text(encoding="utf-8"))
+
+            # Unsafe root guards
+            with self.assertRaises(Deferred):
+                ensure_kb_layout(Path.home(), home_dir=home_dir)
+            with self.assertRaises(Deferred):
+                ensure_kb_layout(home_dir / "inside", home_dir=home_dir)
+
+            # Headless `kb-digest init --kb-dir` creates kb-config.json + starter layout
+            home2 = root / "kb_home_2"
+            headless_kb = root / "headless-kb"
+            with contextlib.redirect_stdout(io.StringIO()):
+                rc = cli_main([
+                    "--home", str(home2),
+                    "init",
+                    "--kb-dir", str(headless_kb),
+                    "--backend", "openai-compat",
+                    "--model", "gpt-test",
+                ])
+            self.assertEqual(rc, 0)
+            self.assertTrue((home2 / "kb-config.json").is_file())
+            for rel in ("cairn/index.md", "cairn/log.md", "personal/index.md", "personal/log.md"):
+                self.assertTrue((headless_kb / rel).is_file())
+
 
 if __name__ == "__main__":
     unittest.main()
