@@ -1,0 +1,85 @@
+name: Release Homebrew Formula
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Existing git tag to publish to Homebrew tap (e.g. v0.2.1)"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  release-homebrew:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout kb-digest-core
+        uses: actions/checkout@v4
+        with:
+          path: core
+          ref: ${{ inputs.tag || github.ref }}
+          fetch-depth: 0
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Run unit tests
+        working-directory: core
+        run: python3 -B -W error -m unittest discover -s tests -v
+
+      - name: Resolve tag, verify Formula syntax, and check tap token
+        id: meta
+        env:
+          RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
+          HOMEBREW_TAP_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
+        run: |
+          set -euo pipefail
+          git -C core rev-parse -q --verify "refs/tags/${RELEASE_TAG}^{commit}" >/dev/null
+          REVISION="$(git -C core rev-parse "refs/tags/${RELEASE_TAG}^{commit}")"
+          echo "tag=${RELEASE_TAG}" >> "$GITHUB_OUTPUT"
+          echo "revision=${REVISION}" >> "$GITHUB_OUTPUT"
+          python3 - "$RELEASE_TAG" "$REVISION" <<'PY'
+          import importlib.util, pathlib, sys
+          spec = importlib.util.spec_from_file_location("release_homebrew", pathlib.Path("core/scripts/release_homebrew.py"))
+          mod = importlib.util.module_from_spec(spec)
+          spec.loader.exec_module(mod)
+          pathlib.Path("/tmp/kb-digest.rb").write_text(
+              mod.render_formula(version=sys.argv[1], tag=sys.argv[1], revision=sys.argv[2]),
+              encoding="utf-8",
+          )
+          PY
+          if command -v ruby >/dev/null 2>&1; then
+            ruby -c /tmp/kb-digest.rb
+          fi
+          if [ -n "${HOMEBREW_TAP_TOKEN:-}" ]; then
+            echo "has_token=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "has_token=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::HOMEBREW_TAP_TOKEN secret is not configured; skipping automatic push to xingyu-shi/homebrew-tap. Add a Fine-grained PAT with Contents: Read and write on xingyu-shi/homebrew-tap."
+          fi
+
+      - name: Checkout homebrew-tap
+        if: steps.meta.outputs.has_token == 'true'
+        uses: actions/checkout@v4
+        with:
+          repository: xingyu-shi/homebrew-tap
+          token: ${{ secrets.HOMEBREW_TAP_TOKEN }}
+          path: tap
+
+      - name: Update and push Homebrew Formula
+        if: steps.meta.outputs.has_token == 'true'
+        env:
+          RELEASE_TAG: ${{ steps.meta.outputs.tag }}
+          RELEASE_REV: ${{ steps.meta.outputs.revision }}
+        run: |
+          set -euo pipefail
+          git -C tap config user.name "github-actions[bot]"
+          git -C tap config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          python3 core/scripts/release_homebrew.py "$RELEASE_TAG" --tap-dir tap --tap-only --revision "$RELEASE_REV" --skip-tests

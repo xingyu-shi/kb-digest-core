@@ -4346,6 +4346,42 @@ class TestDualTriggerPipelineAndCLI(unittest.TestCase):
                 chk = subprocess.run([ruby_bin, "-c", str(fp_rb)], capture_output=True, text=True, check=False)
                 self.assertEqual(chk.returncode, 0, chk.stderr)
 
+            # GitHub Actions workflow & --tap-only idempotent commit mode
+            wf_path = ROOT_DIR / ".github" / "workflows" / "release-homebrew.yml"
+            self.assertTrue(wf_path.is_file())
+            wf_txt = wf_path.read_text(encoding="utf-8")
+            self.assertIn("release_homebrew.py", wf_txt)
+            self.assertIn("--tap-only", wf_txt)
+            self.assertIn("HOMEBREW_TAP_TOKEN", wf_txt)
+
+            tap_repo = root / "fake-tap"
+            tap_repo.mkdir()
+            subprocess.run(["git", "-C", str(tap_repo), "init", "-b", "main"], check=True, capture_output=True)
+            subprocess.run(["git", "-C", str(tap_repo), "config", "user.email", "test@example.com"], check=True, capture_output=True)
+            subprocess.run(["git", "-C", str(tap_repo), "config", "user.name", "Tester"], check=True, capture_output=True)
+            fake_rev = "b" * 40
+            rel_script = ROOT_DIR / "scripts" / "release_homebrew.py"
+            r_tap1 = subprocess.run(
+                [sys.executable, "-B", str(rel_script), "v9.9.9", "--tap-dir", str(tap_repo), "--tap-only", "--revision", fake_rev, "--skip-tests", "--no-push"],
+                capture_output=True, text=True, check=False,
+            )
+            self.assertEqual(r_tap1.returncode, 0, r_tap1.stderr + r_tap1.stdout)
+            j1 = json.loads(r_tap1.stdout)
+            self.assertTrue(j1["tap_only"])
+            self.assertTrue(j1["formula_changed"])
+            self.assertTrue(j1["tap_committed"])
+            self.assertFalse(j1["pushed"])
+            self.assertFalse(j1["tap_pushed"])
+            self.assertIn(fake_rev, (tap_repo / "Formula" / "kb-digest.rb").read_text(encoding="utf-8"))
+            r_tap2 = subprocess.run(
+                [sys.executable, "-B", str(rel_script), "v9.9.9", "--tap-dir", str(tap_repo), "--tap-only", "--revision", fake_rev, "--skip-tests", "--no-push"],
+                capture_output=True, text=True, check=False,
+            )
+            self.assertEqual(r_tap2.returncode, 0, r_tap2.stderr + r_tap2.stdout)
+            j2 = json.loads(r_tap2.stdout)
+            self.assertFalse(j2["formula_changed"])
+            self.assertFalse(j2["tap_committed"])
+
     def test_search_timeout_fallback_and_phase2_low_budget_guard(self):
         import types
         import unittest.mock as mock

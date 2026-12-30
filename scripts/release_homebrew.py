@@ -144,6 +144,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--python-formula", default=DEFAULT_PYTHON_FORMULA, help="Homebrew Python dependency formula")
     parser.add_argument("--skip-tests", action="store_true", help="Skip running unit tests")
     parser.add_argument("--no-push", action="store_true", help="Commit and tag locally without pushing")
+    parser.add_argument("--tap-only", action="store_true", help="Only update, commit, and push the Homebrew tap Formula")
+    parser.add_argument("--revision", default="", help="Explicit 40-char git commit SHA for the Formula")
     parser.add_argument("--dry-run", action="store_true", help="Render Formula and print plan without modifying repos")
     args = parser.parse_args(argv)
 
@@ -151,16 +153,17 @@ def main(argv: list[str] | None = None) -> int:
     tap_dir = args.tap_dir.expanduser().resolve()
 
     if not args.dry_run:
-        st_core = _git(REPO_ROOT, "status", "--porcelain").stdout.strip()
-        if st_core:
-            raise RuntimeError(f"kb-digest-core working tree is dirty:\n{st_core}")
+        if not args.tap_only:
+            st_core = _git(REPO_ROOT, "status", "--porcelain").stdout.strip()
+            if st_core:
+                raise RuntimeError(f"kb-digest-core working tree is dirty:\n{st_core}")
         if not (tap_dir / ".git").exists():
             raise RuntimeError(f"tap directory is not a git repo: {tap_dir}")
 
     if not args.skip_tests:
         _run([sys.executable, "-B", "-W", "error", "-m", "unittest", "discover", "-s", "tests"], cwd=REPO_ROOT)
 
-    revision = _git(REPO_ROOT, "rev-parse", "HEAD").stdout.strip()
+    revision = args.revision.strip() or _git(REPO_ROOT, "rev-parse", "HEAD").stdout.strip()
     formula_path = tap_dir / "Formula" / "kb-digest.rb"
     if args.dry_run:
         formula_src = render_formula(
@@ -173,35 +176,39 @@ def main(argv: list[str] | None = None) -> int:
         )
         print(json.dumps({
             "dry_run": True,
+            "tap_only": bool(args.tap_only),
             "version": version,
             "tag": tag,
             "revision": revision,
             "formula_path": str(formula_path),
             "pushed": False,
+            "tap_pushed": False,
             "upgrade_cmd": "brew update && brew upgrade xingyu-shi/tap/kb-digest",
         }, indent=2))
         print(formula_src)
         return 0
 
-    bumped = _update_version_files(REPO_ROOT, version)
-    if bumped:
-        _git(REPO_ROOT, "add", *bumped)
-        _git(REPO_ROOT, "commit", "-m", f"Release {tag}")
-        revision = _git(REPO_ROOT, "rev-parse", "HEAD").stdout.strip()
-
-    existing_tag = _git(REPO_ROOT, "rev-parse", "-q", "--verify", f"refs/tags/{tag}^{{commit}}", check=False)
-    if existing_tag.returncode == 0:
-        tag_rev = existing_tag.stdout.strip()
-        if tag_rev != revision:
-            raise RuntimeError(f"tag {tag} already exists at {tag_rev}, expected HEAD {revision}")
-    else:
-        _git(REPO_ROOT, "tag", "-a", tag, "-m", f"Release {tag}")
-
+    bumped: list[str] = []
     pushed = False
-    if not args.no_push:
-        _git(REPO_ROOT, "push", "origin", "main")
-        _git(REPO_ROOT, "push", "origin", f"refs/tags/{tag}")
-        pushed = True
+    if not args.tap_only:
+        bumped = _update_version_files(REPO_ROOT, version)
+        if bumped:
+            _git(REPO_ROOT, "add", *bumped)
+            _git(REPO_ROOT, "commit", "-m", f"Release {tag}")
+            revision = _git(REPO_ROOT, "rev-parse", "HEAD").stdout.strip()
+
+        existing_tag = _git(REPO_ROOT, "rev-parse", "-q", "--verify", f"refs/tags/{tag}^{{commit}}", check=False)
+        if existing_tag.returncode == 0:
+            tag_rev = existing_tag.stdout.strip()
+            if tag_rev != revision:
+                raise RuntimeError(f"tag {tag} already exists at {tag_rev}, expected HEAD {revision}")
+        else:
+            _git(REPO_ROOT, "tag", "-a", tag, "-m", f"Release {tag}")
+
+        if not args.no_push:
+            _git(REPO_ROOT, "push", "origin", "main")
+            _git(REPO_ROOT, "push", "origin", f"refs/tags/{tag}")
+            pushed = True
 
     formula_src = render_formula(
         version=version,
@@ -222,6 +229,7 @@ def main(argv: list[str] | None = None) -> int:
         _run([ruby_bin, "-c", str(formula_path)])
 
     tap_committed = False
+    tap_pushed = False
     if formula_changed:
         _git(tap_dir, "add", "Formula/kb-digest.rb")
         tap_diff = _git(tap_dir, "diff", "--cached", "--quiet", check=False)
@@ -230,17 +238,20 @@ def main(argv: list[str] | None = None) -> int:
             tap_committed = True
     if not args.no_push and tap_committed:
         _git(tap_dir, "push", "origin", "main")
+        tap_pushed = True
 
     print(json.dumps({
         "version": version,
         "tag": tag,
         "revision": revision,
+        "tap_only": bool(args.tap_only),
         "bumped_files": bumped,
         "formula": str(formula_path),
         "formula_changed": formula_changed,
         "tap_committed": tap_committed,
         "ruby_checked": bool(ruby_bin),
         "pushed": pushed,
+        "tap_pushed": tap_pushed,
         "upgrade_cmd": "brew update && brew upgrade xingyu-shi/tap/kb-digest",
     }, indent=2))
     return 0
