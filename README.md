@@ -2,47 +2,61 @@
 
 # kb-digest-core
 
-**Turn your AI coding sessions into a human-readable, agent-searchable Markdown knowledge base — automatically, locally, with zero dependencies.**
+**Compounding long-term memory for your AI coding agents — stored as clean Markdown that humans love to read and agents search in milliseconds.**
 
 [![Python >= 3.11](https://img.shields.io/badge/python-%3E%3D3.11-3776AB?logo=python&logoColor=white)](pyproject.toml)
-[![Dependencies: Zero](https://img.shields.io/badge/dependencies-zero%20(stdlib)-059669)](#why-kb-digest-core)
-[![Platforms](https://img.shields.io/badge/platforms-macOS%20%7C%20Linux%20%7C%20Windows-475569)](#quick-start)
-[![Homebrew Tap](https://img.shields.io/badge/homebrew-xingyu--shi%2Ftap-FBB040?logo=homebrew&logoColor=white)](#quick-start)
+[![Zero Dependencies](https://img.shields.io/badge/dependencies-zero%20(stdlib)-059669)](#why-developers-switch-to-kb-digest-core)
+[![Platforms](https://img.shields.io/badge/platforms-macOS%20%7C%20Linux%20%7C%20Windows-475569)](#get-running-in-30-seconds)
+[![Homebrew Tap](https://img.shields.io/badge/homebrew-xingyu--shi%2Ftap-FBB040?logo=homebrew&logoColor=white)](#get-running-in-30-seconds)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
 **English** | [简体中文](README.zh-CN.md)
 
-[Quick Start](#quick-start) · [How It Works](#how-it-works) · [Commands](#everyday-commands) · [Benchmarks](#benchmarks) · [Docs](#documentation) · [Contributing](#contributing)
+[See It in Action](#see-it-in-action) · [Quick Start](#get-running-in-30-seconds) · [Commands](#everyday-commands) · [How It Works](#how-it-works) · [Numbers](#proven-numbers) · [Docs](#documentation)
 
 </div>
 
 ---
 
-## Why `kb-digest-core`?
+## Stop Re-Explaining Your Own Codebase
 
-Valuable engineering decisions, debugging gotchas, and architecture notes get buried inside hundreds of AI coding chats every week. Copying them out manually does not scale; dumping raw transcripts into notes turns a wiki into noise.
+You spend 40 minutes tracking down a subtle bug with Claude Code. Tomorrow you open Codex — or a fresh tab — and it has total amnesia. Meanwhile, your sharpest architectural decisions and debugging gotchas stay buried inside dead chat logs spread across four different agents.
 
-`kb-digest-core` watches your coding sessions in the background, reads existing notes before editing, filters sensitive details into private scope, and compiles concise, cross-linked Markdown into a plain-file knowledge base — built both for humans to read and edit (in Obsidian, VS Code, Logseq, Git, or any Markdown tool) and for AI agents to search and synthesize grounded answers.
+**Code normally. `kb-digest-core` turns those sessions into living documentation automatically — so every agent remembers tomorrow what you solved today.**
 
-- **Zero dependencies, truly cross-platform**: Pure Python `>= 3.11` standard library. No `pip`, no `uv`, no vector database, no Docker required on macOS, Linux, or Windows.
-- **Works across your coding agents**: Discovers sessions from Pi, OpenAI Codex, Claude Code, and Antigravity, and installs the `kb` and `kb-digest` skills directly into the agents you pick.
-- **Updates instead of duplicating**: Enforces read-before-edit checks and duplicate-creation gates so knowledge stays consolidated in existing articles instead of fragmenting into dozens of near-duplicate stubs.
-- **Privacy & safety built in**: Redacts secrets before LLM calls, separates team-shareable knowledge (`cairn/`) from private notes (`personal/`) with an independent fail-closed safety critic, and protects concurrent edits with optimistic version checks.
-- **Fast hybrid search with grounded answers**: Millisecond local lexical search (`--mode fast`) plus optional multi-turn agent exploration (`--mode rerank` / `--mode answer`) where every citation is verified against articles actually read.
-- **One core, local and team ready**: Runs standalone on a developer laptop or embeds cleanly into a shared team chat gateway with folder-level RBAC and monthly audit logs.
+1. **Code normally** across Pi, Codex, Claude Code, or Antigravity.
+2. **Distills automatically** in the background — reading existing articles first, patching the right page instead of duplicating it, and keeping secrets out of shared docs.
+3. **Every agent remembers** via instant local search or citation-verified answers, while you read and edit the exact same plain Markdown files.
 
-## Supported Ecosystem
+## Why Developers Switch to `kb-digest-core`
 
-| Area | Supported |
-|---|---|
-| **Coding Agents** | Pi Agent, OpenAI Codex, Claude Code, Antigravity, plus custom session JSON (`manual`) |
-| **Agent Runtimes & LLM Backends** | `auto`, `pi` (`pi-rpc`), `openai` (`openai-compat`), `claude` (`claude-cli`), `codex` (`codex-cli`), and host adapters (e.g. PydanticAI) |
-| **Bundled Skills** | `kb` (search & index tooling) and `kb-digest` (on-demand session digest) |
-| **Knowledge Format** | Plain Markdown + YAML frontmatter + `[[wikilinks]]` — no lock-in (works with Obsidian, VS Code, Logseq, Git, or any editor) |
-| **Knowledge Outputs** | Shared team KB (`cairn/`), private notes (`personal/`), task board (`tasks/`), monthly weekly logs (`weekly/`), learning & profile notes |
-| **Background Scheduling** | macOS `LaunchAgent`, Windows Task Scheduler (`schtasks`), Linux `cron` / `systemd` templates |
+- **Dual-readable Markdown, zero lock-in** — Plain `.md` files with YAML frontmatter and `[[wikilinks]]`. Browse and edit them in Obsidian, VS Code, Logseq, or Git PRs. No opaque cloud memory, no vector DB to babysit.
+- **Compounding knowledge, not append-only noise** — Read-before-edit checks and anti-duplication gates fold new findings into existing docs (**-83%** unnecessary new files, **-51%** redundant writes) instead of dumping raw chat transcripts into a graveyard folder.
+- **Safe enough for shared team KBs** — Redacts secrets before LLM calls, splits private notes (`personal/`) from shared docs (`cairn/`) with an independent fail-closed safety critic, and records every edit as a diffable monthly SQLite audit trail.
+- **Zero dependencies, works with every agent** — Pure Python `>= 3.11` standard library (`0` third-party packages). Runs locally on macOS, Linux, and Windows, or embeds directly into a shared team chat gateway with folder-level RBAC.
 
-## Quick Start
+## See It in Action
+
+```bash
+# 1. Background ticks quietly keep your KB up to date
+$ kb-digest status
+KB Digest Status: ACTIVE — full
+Queue: due=0  up_to_date=12  pending_pub=0  audit_months=2026-12
+Activity:
+  Today:   1 created, 3 updated (4 runs)
+  Last 7d: 4 created, 11 updated
+
+# 2. Instant ~27ms local lookup — zero LLM calls
+$ kb-digest search "retry backoff limit" --mode fast --scope all
+
+# 3. Synthesize a grounded answer (every citation is verified against articles actually read)
+$ kb-digest search "why did queue retries pause?" --mode answer --scope all --agent-runtime pi
+
+# 4. Pull only the relevant sections from a long reference doc
+$ kb-digest read "cairn:projects/payments/retries.md" --focus "backoff" --budget 4000
+```
+
+## Get Running in 30 Seconds
 
 ### Homebrew (macOS / Linux — Recommended)
 
@@ -52,7 +66,7 @@ brew install xingyu-shi/tap/kb-digest
 kb-digest setup
 ```
 
-To upgrade later:
+Upgrade anytime:
 
 ```bash
 brew update && brew upgrade xingyu-shi/tap/kb-digest
@@ -66,44 +80,40 @@ cd kb-digest-core
 python3 -m kb_digest_core.cli setup
 ```
 
-The interactive **6-step arrow-key setup wizard** auto-migrates legacy v1 `kb-config.json` files (with a `.v1.bak` backup), detects installed agents and LLM runtimes, installs the `kb` and `kb-digest` skills plus a `kb-digest` launcher shim, and optionally registers a 5-minute background schedule.
+The interactive **6-step arrow-key setup wizard** auto-migrates legacy v1 configs (with a `.v1.bak` backup), detects installed agents and LLM runtimes, installs the `kb` and `kb-digest` skills plus a `kb-digest` CLI shim, and optionally enables a 5-minute background schedule.
+
+## Supported Ecosystem
+
+| Area | Supported |
+|---|---|
+| **Coding Agents** | Pi Agent, OpenAI Codex, Claude Code, Antigravity, plus custom session JSON (`manual`) |
+| **Runtimes & Backends** | `auto`, `pi` (`pi-rpc`), `openai` (`openai-compat`), `claude` (`claude-cli`), `codex` (`codex-cli`), and host adapters (e.g. PydanticAI) |
+| **Bundled Skills** | `kb` (search & index tooling) and `kb-digest` (on-demand session digest) |
+| **Knowledge Format** | Plain Markdown + YAML frontmatter + `[[wikilinks]]` — works with Obsidian, VS Code, Logseq, Git, or any editor |
+| **Outputs** | Shared team KB (`cairn/`), private notes (`personal/`), task board (`tasks/`), monthly logs (`weekly/`), learning & profile notes |
+| **Scheduling** | macOS `LaunchAgent`, Windows Task Scheduler (`schtasks`), Linux `cron` / `systemd` templates |
 
 ## Everyday Commands
 
-### Search & Focused Read
-
 ```bash
-# Instant local search (~27ms, zero LLM calls)
+# Search & read
 kb-digest search "<query>" --mode fast --scope all
-
-# Multi-turn agentic rerank with optional aliases
 kb-digest search "<query>" --mode rerank --terms alias1 alias2 --agent-runtime auto
-
-# Grounded answer synthesis with verified citations
 kb-digest search "<query>" --mode answer --scope all --agent-runtime pi
-
-# Read only the relevant sections of a large article
 kb-digest read "cairn:path/to/article.md" --focus "<query>" --budget 4000
-```
 
-### Maintenance, Sync & Growth
-
-```bash
-kb-digest sync --remote <git-url>       # Bind cairn/ git remote on first use & sync with LLM merge
-kb-digest sync --dry-run                # Preview incoming/ahead state without modifying git
-kb-digest tidy --dry-run --deep         # Check links, index drift, and optional LLM semantic review
+# Sync, tidy & summaries
+kb-digest sync --remote <git-url>       # Configure cairn/ git remote on demand & merge conflicts
+kb-digest tidy --dry-run --deep         # Check links, index drift & optional LLM review
 kb-digest tidy                          # Safely auto-fix index drift
 kb-digest growth-summary --months 2026-11 2026-12
-```
 
-### Operations & Audit
-
-```bash
-kb-digest status                        # Queue counts, today/7d activity, and model routing
-kb-digest doctor                        # 13-point health check across config, agents, DB, and scheduler
+# Operations & audit
+kb-digest status                        # Exact due/up_to_date queue, activity & model routing
+kb-digest doctor                        # 13-point health check
 kb-digest audit --since 7d --diff       # Monthly audit trail with unified diffs
-kb-digest enable                        # Resume background runs (or `disable` to pause & keep cursors)
-kb-digest retry --all-paused            # Reset sessions paused after repeated failures
+kb-digest enable                        # Resume background runs (or `disable` while keeping cursors)
+kb-digest retry --all-paused            # Retry sessions paused after repeated failures
 kb-digest install --interval 300        # Install or refresh background schedule
 ```
 
@@ -111,51 +121,40 @@ kb-digest install --interval 300        # Install or refresh background schedule
 
 ![kb-digest-core Architecture](docs/architecture.svg)
 
-1. **Capture & Redact**: Discovers idle or long-running sessions across enabled agents, applies deterministic secret redaction, and slices only uncovered turns via prefix-hash windows.
-2. **Read-Before-Edit Digest**: A bounded agentic loop explores existing articles, proposes targeted edits or gated creates, and validates every write against deterministic edit guards (plus optional task and weekly projections with zero extra LLM calls).
-3. **Independent Safety Critic**: A clean-context, fail-closed review checks every shared `cairn/` change before writing — diverting sensitive or uncertain items to `personal/` (or skipping them in team-only hosts).
-4. **Hybrid Search & Audit**: Serves instant lexical matches or bounded two-phase exploration with verified citations, while recording every mutation in monthly WAL SQLite audit logs.
+1. **Capture & Redact** — Discovers idle or long-running sessions across enabled agents, redacts secrets deterministically, and slices only uncovered turns via prefix-hash windows.
+2. **Read-Before-Edit Digest** — A bounded agent explores existing articles, proposes targeted edits or gated creates, and validates every change against deterministic edit guards (plus optional zero-LLM task and weekly updates).
+3. **Independent Safety Critic** — A clean-context, fail-closed review guards every shared `cairn/` write, diverting sensitive or uncertain items to `personal/` (or skipping them in team-only hosts).
+4. **Hybrid Search & Audit** — Serves instant lexical hits or bounded two-phase exploration with verified citations, logging every write in monthly WAL SQLite audit databases.
 
-For the interactive flow explorer, open [`docs/architecture.html`](docs/architecture.html) locally in a browser. For full configuration keys, safety guards, and troubleshooting, see [`docs/HANDBOOK.md`](docs/HANDBOOK.md).
+Open [`docs/architecture.html`](docs/architecture.html) locally in a browser for an interactive flow explorer, or see [`docs/HANDBOOK.md`](docs/HANDBOOK.md) for full configuration and troubleshooting.
 
-## Benchmarks
+## Proven Numbers
 
-Measured on `2026-12-29` using a frontier flash model (`pi`, `low` thinking).
+Measured on `2026-12-29` (frontier flash model, `pi`, `low` thinking):
 
-### Write-Side Digest (47 Coding Sessions vs. 5-Stage Workflow)
-
-| Metric | Legacy Workflow | `kb-digest-core` | Change |
-|---|---:|---:|---:|
-| Sessions with errors or repairs | — | **0 / 47** | — |
-| Strict existing-article `UPDATE` accuracy | 63.8% (60/94) | **78.7% (74/94)** | **+14.9 pp** |
-| Total writes | 116 | **57** | **-51%** |
-| Unnecessary new files | 12 | **2** | **-83%** |
-| Uncached tokens | baseline | — | **-73.7%** |
-| Average latency per session | 151.0s | **37.3s** | **4.05× faster** |
-
-### Read-Side Search (492-Article Markdown KB)
-
-| Evaluation | Result |
-|---|---|
-| Cross-lingual concept search (Hit@1) | **100.0%** (15/15, 66.6% cache read) |
-| Out-of-KB negative queries (false positives) | **0 / 8** |
-| Grounded answer synthesis (citation accuracy) | **100.0%** (12/12, 95.6% context compression) |
-| Cross-lingual recall (P50 latency) | **100.0%** (5.45s) |
+| Metric | Result | Context |
+|---|---|---|
+| **Local search latency** | **~27 ms** | `--mode fast`, zero LLM calls |
+| **Cross-lingual search Hit@1** | **100.0% (15/15)** | 492-article Markdown KB, 66.6% prompt cache read |
+| **Grounded citation accuracy** | **100.0% (12/12)** | 95.6% context compression, **0 / 8** out-of-KB false positives |
+| **Cross-lingual recall (P50)** | **100.0% (5.45s)** | 492-article Markdown KB |
+| **Existing-article `UPDATE` accuracy** | **78.7% (74/94)** | **+14.9 pp** vs. 5-stage workflow across 47 sessions (`90.4%` practical) |
+| **Less noise & lower cost** | **-83%** new files · **-51%** writes | **-73.7%** uncached tokens · **4.05×** faster (`37.3s` avg, `0/47` errors) |
 
 ## Documentation
 
 | Document | Contents |
 |---|---|
 | [README.zh-CN.md](README.zh-CN.md) | Simplified Chinese README |
-| [docs/HANDBOOK.md](docs/HANDBOOK.md) | Architecture deep dive, configuration reference, supported matrix, doctor checks & troubleshooting (Chinese) |
+| [docs/HANDBOOK.md](docs/HANDBOOK.md) | Architecture deep dive, configuration reference, doctor checks & troubleshooting (Chinese) |
 | [docs/architecture.svg](docs/architecture.svg) · [中文版](docs/architecture.zh-CN.svg) | Static 4-layer architecture diagram |
 | [docs/architecture.html](docs/architecture.html) · [中文版](docs/architecture.zh-CN.html) | Offline interactive trigger-path explorer (open locally in a browser) |
-| [CONTRIBUTING.md](CONTRIBUTING.md) | Development rules, running tests, downstream vendored sync & Homebrew release automation |
+| [CONTRIBUTING.md](CONTRIBUTING.md) | Development rules, tests, downstream vendored sync & Homebrew release automation |
 | [evals/README.md](evals/README.md) | Evaluation suite layout (`evals/local/` stays gitignored) |
 
 ## Contributing
 
-Contributions, bug reports, and docs improvements are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md) for testing, zero-dependency rules, downstream mirror syncing, and release workflows.
+Contributions, issues, and doc improvements are welcome — see [CONTRIBUTING.md](CONTRIBUTING.md) to get started.
 
 ## License
 
