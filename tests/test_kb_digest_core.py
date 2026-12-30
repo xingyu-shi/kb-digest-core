@@ -4608,6 +4608,154 @@ class TestDualTriggerPipelineAndCLI(unittest.TestCase):
             for rel in ("cairn/index.md", "cairn/log.md", "personal/index.md", "personal/log.md"):
                 self.assertTrue((headless_kb / rel).is_file())
 
+    def test_empty_dir_setup_starter_topics_bootstrap_and_unsafe_recovery(self):
+        import unittest.mock as mock
+        from kb_digest_core.agents import ensure_kb_layout
+        from kb_digest_core.kb_store import InMemoryKBStore, LocalMarkdownKBStore
+        from kb_digest_core.ux import run_setup_wizard
+        from kb_digest_core.vault_index import VaultIndex
+
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            code_dir = root / "code"
+            code_dir.mkdir()
+
+            # 1. Selecting an EXISTING EMPTY directory (with drag-and-drop quotes) auto-scaffolds namespaces + starter topics
+            home_empty = root / "home_empty"
+            empty_kb = root / "my empty kb"
+            empty_kb.mkdir()
+            answers_empty = iter([
+                f"'{empty_kb}'",                    # Existing empty dir with quotes
+                "2",                                # Preset: openai
+                "0", "https://example.invalid/v1",
+                "0", "TEST_DUMMY_ENV_NAME",
+                "0", "gpt-test",
+                "",
+                "0",
+                "1",
+                str(code_dir),
+                "Empty Dir User",
+                "1",
+                "n",
+                "1",
+                "y",
+                "1",
+            ])
+            with mock.patch.dict(os.environ, {"TEST_DUMMY_ENV_NAME": "dummy-never-saved"}):
+                run_setup_wizard(
+                    home_dir=home_empty,
+                    input_fn=lambda _p: next(answers_empty),
+                    print_fn=lambda _s: None,
+                    detect_runtimes_fn=lambda _c: {"openai": {"available": True}},
+                    detect_agents_fn=lambda: {"codex": {"present": True, "session_files": 0}},
+                    legacy_kb_config_path=root / "no-legacy-kb.json",
+                    legacy_config_path=root / "no-legacy-cfg.json",
+                )
+            for rel in (
+                "cairn/projects", "cairn/patterns", "cairn/tooling",
+                "personal/private", "personal/security",
+                "cairn/index.md", "cairn/log.md", "personal/index.md", "personal/log.md",
+            ):
+                self.assertTrue((empty_kb / rel).exists(), f"missing {rel}")
+
+            roots_empty = resolve_kb_roots(home_empty / "kb-config.json", ("cairn", "personal"))
+            vi_empty = VaultIndex(roots_empty)
+            self.assertEqual(vi_empty.validate_target_dir("cairn", "projects/my-app"), "projects/my-app")
+            self.assertEqual(vi_empty.validate_target_dir("cairn", "patterns"), "patterns")
+            self.assertEqual(vi_empty.validate_target_dir("personal", "private"), "private")
+            self.assertEqual(vi_empty.validate_target_dir("personal", "security"), "security")
+
+            # 2. Existing custom KB taxonomy is NEVER polluted with starter dirs
+            custom_kb = root / "custom_kb"
+            (custom_kb / "cairn" / "services").mkdir(parents=True)
+            (custom_kb / "personal" / "journal").mkdir(parents=True)
+            ensure_kb_layout(custom_kb, home_dir=home_empty)
+            self.assertFalse((custom_kb / "cairn" / "projects").exists())
+            self.assertFalse((custom_kb / "personal" / "private").exists())
+            self.assertTrue((custom_kb / "cairn" / "index.md").is_file())
+
+            # 3. Bare empty namespaces (zero subdirs) allow bootstrapping in both Local and InMemory stores
+            bare_kb = root / "bare_kb"
+            (bare_kb / "cairn").mkdir(parents=True)
+            (bare_kb / "personal").mkdir(parents=True)
+            local_store = LocalMarkdownKBStore({"cairn": bare_kb / "cairn", "personal": bare_kb / "personal"})
+            self.assertEqual(local_store.validate_target_dir("cairn", "projects/demo"), "projects/demo")
+            self.assertEqual(local_store.validate_target_dir("personal", "private"), "private")
+            self.assertIsNone(local_store.validate_target_dir("cairn", "weekly"))
+            self.assertIsNone(local_store.validate_target_dir("cairn", "../escape"))
+            pol_deny = AccessPolicy(
+                can_read_folder=lambda _ns, _f: True,
+                can_write_folder=lambda ns, f: ns == "cairn" and f.startswith("projects/"),
+            )
+            self.assertEqual(local_store.validate_target_dir("cairn", "projects/demo", access_policy=pol_deny), "projects/demo")
+            self.assertIsNone(local_store.validate_target_dir("cairn", "patterns", access_policy=pol_deny))
+
+            mem_store = InMemoryKBStore(namespaces=("cairn", "personal"))
+            self.assertEqual(mem_store.validate_target_dir("cairn", "projects/demo"), "projects/demo")
+            self.assertEqual(mem_store.validate_target_dir("personal", "private"), "private")
+            self.assertIsNone(mem_store.validate_target_dir("cairn", "tasks"))
+
+            # 4. Unsafe existing path (home dir or inside state_dir) must NOT poison kb-config.json
+            home_unsafe = root / "home_unsafe"
+            inside_home = home_unsafe / "nested_kb"
+            inside_home.mkdir(parents=True)
+            with self.assertRaises(Deferred) as ctx:
+                run_setup_wizard(
+                    home_dir=home_unsafe,
+                    input_fn=lambda _p: str(inside_home),
+                    print_fn=lambda _s: None,
+                    detect_runtimes_fn=lambda _c: {"openai": {"available": True}},
+                    detect_agents_fn=lambda: {},
+                    legacy_kb_config_path=root / "no-legacy-kb.json",
+                    legacy_config_path=root / "no-legacy-cfg.json",
+                )
+            self.assertIn("unsafe-kb-dir", str(ctx.exception))
+            self.assertFalse((home_unsafe / "kb-config.json").exists())
+
+            # 5. Recovery from a previously poisoned kb-config.json pointing at an unsafe path
+            home_recover = root / "home_recover"
+            home_recover.mkdir(parents=True)
+            (home_recover / "kb-config.json").write_text(
+                json.dumps({"version": 2, "vault_path": str(Path.home()), "namespaces": {}}),
+                encoding="utf-8",
+            )
+            recovered_kb = root / "recovered_kb"
+            recovered_kb.mkdir()
+            warn_out: list[str] = []
+            answers_rec = iter([
+                str(recovered_kb),
+                "2",
+                "0", "https://example.invalid/v1",
+                "0", "TEST_DUMMY_ENV_NAME",
+                "0", "gpt-test",
+                "",
+                "0",
+                "1",
+                str(code_dir),
+                "Recover User",
+                "1",
+                "n",
+                "1",
+                "y",
+                "1",
+            ])
+            with mock.patch.dict(os.environ, {"TEST_DUMMY_ENV_NAME": "dummy-never-saved"}):
+                run_setup_wizard(
+                    home_dir=home_recover,
+                    input_fn=lambda _p: next(answers_rec),
+                    print_fn=warn_out.append,
+                    detect_runtimes_fn=lambda _c: {"openai": {"available": True}},
+                    detect_agents_fn=lambda: {},
+                    legacy_kb_config_path=root / "no-legacy-kb.json",
+                    legacy_config_path=root / "no-legacy-cfg.json",
+                )
+            self.assertTrue(any("invalid KB directory" in line for line in warn_out))
+            self.assertEqual(
+                json.loads((home_recover / "kb-config.json").read_text(encoding="utf-8"))["vault_path"],
+                str(recovered_kb.resolve()),
+            )
+            self.assertTrue((recovered_kb / "cairn" / "projects").is_dir())
+
 
 if __name__ == "__main__":
     unittest.main()

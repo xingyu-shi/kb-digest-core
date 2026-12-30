@@ -304,6 +304,22 @@ class LocalMarkdownKBStore:
             cand = base / norm
             if not cand.exists() and not cand.is_symlink():
                 return norm
+        if not existing_dirs and 1 <= len(parts) <= 3:
+            cur = base
+            for seg in parts:
+                cur = cur / seg
+                try:
+                    if cur.is_symlink():
+                        return None
+                    if cur.exists() and not cur.is_dir():
+                        return None
+                except OSError:
+                    return None
+            try:
+                if cur.resolve().is_relative_to(base.resolve()):
+                    return norm
+            except OSError:
+                return None
         return None
 
     def folder_description(self, folder_key: str) -> str:
@@ -536,6 +552,8 @@ class InMemoryKBStore:
             parent_dir = "/".join(parts[:-1])
             if parent_dir in existing_dirs or any(d.startswith(f"{parent_dir}/") for d in existing_dirs):
                 return norm
+        if not existing_dirs and 1 <= len(parts) <= 3:
+            return norm
         return None
 
     def folder_description(self, folder_key: str) -> str:

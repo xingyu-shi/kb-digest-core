@@ -155,7 +155,7 @@ def _render_new_article(
     owner_name: str = "",
     see_also_stems: list[str] | None = None,
 ) -> str:
-    """Render lint-compliant Obsidian Markdown (`description <= 80 chars`, `## Key Points`, `## See Also`)."""
+    """Render lint-compliant KB Markdown (`description <= 80 chars`, `## Key Points`, `## See Also`)."""
     safe_title = _yaml_scalar(title or "Untitled Note", 120)
     raw_desc = (facts[0].get("subject") if facts else "") or title or "Knowledge note"
     safe_desc = _yaml_scalar(raw_desc, 80)

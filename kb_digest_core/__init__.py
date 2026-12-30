@@ -1,7 +1,7 @@
 """Unified, stdlib-only autonomous KB digest core (`kb_digest_core`).
 
 Maintains ONE single core for both:
-- Local multi-agent personal/team KB digest (`pi`, `codex`, `claude`, `antigravity` -> Obsidian `cairn/` + `personal/`).
+- Local multi-agent personal/team KB digest (`pi`, `codex`, `claude`, `antigravity` -> plain Markdown `cairn/` + `personal/`).
 - Team Gateway lifecycle digest (team chat gateway -> `confirmed` / `open/tasks` / `open/discussions` / `archive`).
 """
 from __future__ import annotations

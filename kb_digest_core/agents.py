@@ -457,6 +457,14 @@ def _normalize_target_path(raw: str) -> str:
         return os.path.normpath(os.path.expanduser(raw))
 
 
+DEFAULT_STARTER_TOPIC_DIRS: dict[str, tuple[str, ...]] = {
+    "cairn": ("projects", "patterns", "tooling"),
+    "personal": ("private", "security"),
+}
+_LAYOUT_RESERVED_DIRS = frozenset({"weekly", "tasks", "raw", "contacts", "profile", "learning", ".work", ".obsidian", ".git", "__pycache__"})
+_LAYOUT_INDEX_FILES = frozenset({"index.md", "log.md", "readme.md", "capability.md"})
+
+
 def _validate_kb_root_path(root: Path, *, home_dir: Path | None = None) -> Path:
     resolved = root.expanduser().resolve()
     home_res = Path.home().resolve()
@@ -469,13 +477,31 @@ def _validate_kb_root_path(root: Path, *, home_dir: Path | None = None) -> Path:
     return resolved
 
 
+def _namespace_has_topics_or_articles(ns_dir: Path) -> bool:
+    """Return True if `ns_dir` already has any user topic folder or non-index Markdown article."""
+    try:
+        for child in ns_dir.iterdir():
+            name = child.name
+            if name.startswith("."):
+                continue
+            if child.is_dir():
+                if name.casefold() not in _LAYOUT_RESERVED_DIRS:
+                    return True
+            elif child.is_file() and name.casefold().endswith(".md"):
+                if name.casefold() not in _LAYOUT_INDEX_FILES:
+                    return True
+    except OSError:
+        return True
+    return False
+
+
 def ensure_kb_layout(
     kb_root: Path,
     kb_cfg: dict[str, Any] | None = None,
     *,
     home_dir: Path | None = None,
 ) -> dict[str, list[str]]:
-    """Idempotently create a plain Markdown KB directory plus namespace `index.md` / `log.md` files."""
+    """Idempotently create a plain Markdown KB directory plus namespace `index.md` / `log.md` and starter topic dirs."""
     root = _validate_kb_root_path(kb_root, home_dir=home_dir)
     created_dirs: list[str] = []
     created_files: list[str] = []
@@ -500,6 +526,10 @@ def ensure_kb_layout(
         ns_dir = (root / str(ns_meta["path"])).resolve()
         if not ns_dir.is_relative_to(root):
             raise Deferred(f"unsafe-namespace-path:{ns_dir}")
+        if home_dir is not None:
+            hd = home_dir.expanduser().resolve()
+            if ns_dir == hd or ns_dir.is_relative_to(hd) or hd.is_relative_to(ns_dir):
+                raise Deferred(f"unsafe-namespace-path:{ns_dir}")
         if not ns_dir.exists():
             ns_dir.mkdir(parents=True, exist_ok=True)
             created_dirs.append(str(ns_dir))
@@ -511,6 +541,13 @@ def ensure_kb_layout(
             if not fp.exists() and not fp.is_symlink():
                 atomic_write_text(fp, content, mode=0o644)
                 created_files.append(str(fp))
+        starter_dirs = DEFAULT_STARTER_TOPIC_DIRS.get(str(ns_name))
+        if starter_dirs and not _namespace_has_topics_or_articles(ns_dir):
+            for sub in starter_dirs:
+                sub_dir = ns_dir / sub
+                if not sub_dir.exists() and not sub_dir.is_symlink():
+                    sub_dir.mkdir(parents=True, exist_ok=True)
+                    created_dirs.append(str(sub_dir))
     return {"created_dirs": created_dirs, "created_files": created_files}
 
 

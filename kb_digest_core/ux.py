@@ -29,6 +29,7 @@ from typing import Any, Callable
 from .agent_runtime import detect_available_runtimes
 from .agents import (
     BUILTIN_AGENTS,
+    _validate_kb_root_path,
     build_default_kb_config,
     detect_local_agents,
     ensure_kb_layout,
@@ -1277,6 +1278,18 @@ def _ask_openai_preset(
     return base_url, api_key_env, model
 
 
+def _clean_path_input(raw: str) -> str:
+    """Strip surrounding quotes and drag-and-drop escaped spaces from interactive path input."""
+    s = raw.strip()
+    if len(s) >= 2 and s[0] == s[-1] and s[0] in ("'", '"'):
+        s = s[1:-1].strip()
+    if os.name != "nt" and r"\ " in s:
+        unescaped = s.replace(r"\ ", " ")
+        if not Path(s).expanduser().exists() and (Path(unescaped).expanduser().exists() or Path(unescaped).expanduser().parent.exists()):
+            s = unescaped
+    return s
+
+
 def _default_kb_dir() -> Path:
     """Pick a clean default plain-Markdown KB path without requiring Obsidian."""
     home_kb = Path.home() / "kb"
@@ -1334,39 +1347,77 @@ def run_setup_wizard(
     leg_cfg = legacy_config_path if legacy_config_path is not None else (Path.home() / ".local/state/kb-auto-digest-v2/config.json")
     imported_kb_data: dict[str, Any] | None = None
     if not kb_cfg_path.is_file() and leg_kb.is_file():
-        if _ask_yes_no(input_fn, f"Found legacy {leg_kb}. Copy its vault config to {kb_cfg_path}?", default=True):
+        if _ask_yes_no(input_fn, f"Found legacy {leg_kb}. Copy its KB config to {kb_cfg_path}?", default=True):
             imported_kb_data = json.loads(leg_kb.read_text(encoding="utf-8"))
 
     # Step 2: Plain Markdown KB directory & standalone kb-config.json (Obsidian optional)
     print_fn("\n[2/6] Knowledge Base Directory & kb-config.json")
     print_fn("  (Plain Markdown folder — works with VS Code, Git, Obsidian, or any editor; Obsidian is NOT required.)")
     pre_layout_res: dict[str, list[str]] = {"created_dirs": [], "created_files": []}
+
+    def _prepare_kb_dir(raw_path: str, kb_cfg_hint: dict[str, Any] | None = None) -> tuple[Path, dict[str, list[str]]]:
+        cleaned = _clean_path_input(raw_path)
+        if not cleaned:
+            raise Deferred("vault-dir-not-found:<empty>")
+        vp_res = _validate_kb_root_path(Path(cleaned), home_dir=home_dir)
+        layout_created: dict[str, list[str]] = {"created_dirs": [], "created_files": []}
+        if not vp_res.exists():
+            if not _ask_yes_no(input_fn, f"Directory {vp_res} does not exist yet. Create it now?", default=True):
+                raise Deferred(f"vault-dir-not-found:{vp_res}")
+            layout_created = ensure_kb_layout(vp_res, kb_cfg_hint, home_dir=home_dir)
+        elif not vp_res.is_dir():
+            raise Deferred(f"vault-dir-not-found:{vp_res}")
+        return vp_res, layout_created
+
     if kb_cfg_path.is_file():
-        print_fn(f"  Using existing {kb_cfg_path}")
+        existing_kb_obj: dict[str, Any] | None = None
+        existing_err: str | None = None
+        existing_vp: Path | None = None
+        try:
+            loaded = json.loads(kb_cfg_path.read_text(encoding="utf-8"))
+            if not isinstance(loaded, dict):
+                existing_err = "not a JSON object"
+            else:
+                existing_kb_obj = loaded
+                raw_v = str(loaded.get("vault_path") or loaded.get("vault") or "").strip()
+                if not raw_v:
+                    existing_err = "missing vault_path"
+                else:
+                    existing_vp = _validate_kb_root_path(Path(raw_v), home_dir=home_dir)
+                    if existing_vp.exists() and not existing_vp.is_dir():
+                        existing_err = f"not a directory: {existing_vp}"
+        except (OSError, ValueError, Deferred) as exc:
+            existing_err = str(exc)
+
+        if existing_err is None and existing_vp is not None:
+            if not existing_vp.exists():
+                if not _ask_yes_no(input_fn, f"Directory {existing_vp} does not exist yet. Create it now?", default=True):
+                    raise Deferred(f"vault-dir-not-found:{existing_vp}")
+                pre_layout_res = ensure_kb_layout(existing_vp, existing_kb_obj, home_dir=home_dir)
+            print_fn(f"  Using existing {kb_cfg_path} (kb_dir={existing_vp})")
+        else:
+            print_fn(f"  [warn] Existing {kb_cfg_path} has an invalid KB directory ({existing_err}); please choose a valid directory.")
+            default_kb = str(_default_kb_dir())
+            v_str = _ask(input_fn, "Knowledge base directory path (will be created if missing)", default_kb)
+            vp, pre_layout_res = _prepare_kb_dir(v_str, existing_kb_obj)
+            if existing_kb_obj is not None and isinstance(existing_kb_obj.get("namespaces"), dict) and existing_kb_obj["namespaces"]:
+                existing_kb_obj["vault_path"] = str(vp)
+                write_kb_config(kb_cfg_path, existing_kb_obj)
+            else:
+                write_kb_config(kb_cfg_path, build_default_kb_config(vp))
+            print_fn(f"  Updated -> {kb_cfg_path} (kb_dir={vp})")
     elif imported_kb_data is not None:
         v_str = str(imported_kb_data.get("vault_path") or imported_kb_data.get("vault") or "")
         if not v_str or not Path(v_str).expanduser().is_dir():
             v_str = _ask(input_fn, "Knowledge base directory path (will be created if missing)", v_str)
-        vp = Path(v_str).expanduser().resolve()
-        if not vp.exists():
-            if not _ask_yes_no(input_fn, f"Directory {vp} does not exist yet. Create it now?", default=True):
-                raise Deferred(f"vault-dir-not-found:{vp}")
-            pre_layout_res = ensure_kb_layout(vp, imported_kb_data, home_dir=home_dir)
-        elif not vp.is_dir():
-            raise Deferred(f"vault-dir-not-found:{vp}")
+        vp, pre_layout_res = _prepare_kb_dir(v_str, imported_kb_data)
         imported_kb_data["vault_path"] = str(vp)
         write_kb_config(kb_cfg_path, imported_kb_data)
         print_fn(f"  Migrated -> {kb_cfg_path} (kb_dir={vp})")
     else:
         default_kb = str(_default_kb_dir())
         v_str = _ask(input_fn, "Knowledge base directory path (will be created if missing)", default_kb)
-        vp = Path(v_str).expanduser().resolve()
-        if not vp.exists():
-            if not _ask_yes_no(input_fn, f"Directory {vp} does not exist yet. Create it now?", default=True):
-                raise Deferred(f"vault-dir-not-found:{vp}")
-            pre_layout_res = ensure_kb_layout(vp, home_dir=home_dir)
-        elif not vp.is_dir():
-            raise Deferred(f"vault-dir-not-found:{vp}")
+        vp, pre_layout_res = _prepare_kb_dir(v_str)
         write_kb_config(kb_cfg_path, build_default_kb_config(vp))
         print_fn(f"  Created -> {kb_cfg_path} (kb_dir={vp})")
 

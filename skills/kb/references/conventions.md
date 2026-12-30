@@ -59,7 +59,7 @@ If you need finer-grained categorization beyond directory, use `tags`.
 
 - Internal cross-references use `[[wikilink]]` (Obsidian-style), not standard markdown links.
 - Reference is by **filename stem** (no directory, no `.md`): `[[scoring-engine]]` resolves to `cairn/services/search-service/scoring-engine.md`.
-- Cross-namespace links also work via plain `[[stem]]` — Obsidian resolves by filename across the whole vault.
+- Cross-namespace links also work via plain `[[stem]]` (resolved by filename stem across the KB and in wikilink-aware editors such as Obsidian).
 - For ambiguous filenames (same stem in multiple dirs), use a relative path: `[[../personal/profile/about]]`.
 - Standard markdown links `[text](path)` are reserved for `raw/` snapshots and external URLs.
 
@@ -246,7 +246,7 @@ In `kb-config.json` `thresholds`:
 
 ## Permission-friendly command patterns
 
-The Obsidian vault lives outside the project cwd, so kb skills touch files and run scripts the harness gates. Two settings (printed by `kb-digest setup`) remove most prompts:
+The KB directory lives outside the project cwd, so kb skills touch files and run scripts the harness gates. Two settings (printed by `kb-digest setup`) remove most prompts:
 
 - `additionalDirectories: [<vault>]` — lets the **built-in Read / Write / Edit / Grep / Glob tools** access the vault without prompting.
 - `Bash(python3 $SKILL_DIR/../kb/scripts/kb-tools.py:*)` — lets **bare** kb-tools.py calls run without prompting.
