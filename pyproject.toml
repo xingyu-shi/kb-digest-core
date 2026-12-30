@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "kb-digest-core"
-version = "0.2.0"
+version = "0.2.1"
 description = "Unified, model-agnostic, stdlib-only autonomous knowledge digest core for multi-agent personal KBs and team gateways."
 readme = "README.md"
 requires-python = ">=3.11"
