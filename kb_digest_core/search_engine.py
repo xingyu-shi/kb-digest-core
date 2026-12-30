@@ -1075,6 +1075,7 @@ class _SearchSessionCtx:
                 "hits": self.fast_res["hits"][: self.top_k],
                 "mode": self.clean_mode,
                 "llm_used": False,
+                "phase1_finished": False,
                 "llm_fallback": True,
                 "llm_error": self.llm_error,
                 "catalog_stage": "lexical_only",
@@ -1143,6 +1144,7 @@ class _SearchSessionCtx:
                 "hits": self.fast_res["hits"][: self.top_k],
                 "mode": self.clean_mode,
                 "llm_used": False,
+                "phase1_finished": False,
                 "llm_fallback": True,
                 "llm_error": self.llm_error or f"unfinished_session:{self.stop_reason}",
                 "catalog_stage": "lexical_only",
@@ -1220,6 +1222,9 @@ class _SearchSessionCtx:
             "hits": hits,
             "related": related,
             "llm_used": True,
+            # True when Phase 1 completed with a valid finish payload, so a later
+            # Phase-2 step cap/deadline still leaves a usable Phase-1 result.
+            "phase1_finished": bool(self.phase1_finished),
             "catalog_stage": self.catalog_stage,
             "catalog_size": len(self.seen_refs),
             "progressive_folders_loaded": self.list_state.listed_order,

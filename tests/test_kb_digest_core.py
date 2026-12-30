@@ -4070,6 +4070,14 @@ class TestDualTriggerPipelineAndCLI(unittest.TestCase):
             self.assertEqual(len(conf_res["unresolved"]), 1)
             _git(cairn_a, "rebase", "--abort")
 
+            # Branch mismatch & detached HEAD guards run before mutating remote/config
+            mm_res = sync_cairn_kb(cairn_root=cairn_a, kb_config_path=kb_cfg, branch="other-branch", dry_run=True)
+            self.assertEqual(mm_res["status"], "branch_mismatch")
+            _git(cairn_a, "checkout", "--detach", "main")
+            det_res = sync_cairn_kb(cairn_root=cairn_a, kb_config_path=kb_cfg, branch="main", dry_run=True)
+            self.assertEqual(det_res["status"], "detached_head")
+            _git(cairn_a, "checkout", "main")
+
             # 4. tidy_kb: dry-run + deep semantic review + auto-fix index drift
             roots_map = {"cairn": cairn_a, "personal": vault / "personal"}
             tidy_dry = tidy_kb(kb_config_path=kb_cfg, kb_roots=roots_map, scope="cairn", dry_run=True, deep=True,
@@ -4441,6 +4449,7 @@ class TestDualTriggerPipelineAndCLI(unittest.TestCase):
             r1 = kb_search(vi, "XYZZY_SHARED_TOKEN", mode="answer", llm=dummy_llm, runtime=rt_p1_abort)
             self.assertTrue(r1["llm_fallback"])
             self.assertFalse(r1["llm_used"])
+            self.assertFalse(r1["phase1_finished"])
             self.assertEqual(r1["catalog_stage"], "lexical_only")
             self.assertEqual(r1["telemetry"]["stop_reason"], "deadline")
             self.assertTrue(any(h["ref"] == alpha_ref for h in r1["hits"]))
@@ -4474,6 +4483,7 @@ class TestDualTriggerPipelineAndCLI(unittest.TestCase):
                     budgets=SearchBudgets(deadline_seconds=20.0),
                 )
             self.assertTrue(r2["llm_used"])
+            self.assertTrue(r2["phase1_finished"])
             self.assertFalse(r2.get("llm_fallback", False))
             self.assertEqual(r2["telemetry"]["stop_reason"], "phase2_skipped_low_budget")
             self.assertEqual(r2["hits"][0]["ref"], alpha_ref)
@@ -4503,6 +4513,7 @@ class TestDualTriggerPipelineAndCLI(unittest.TestCase):
                 budgets=SearchBudgets(deadline_seconds=60.0),
             )
             self.assertTrue(r3["llm_used"])
+            self.assertTrue(r3["phase1_finished"])
             self.assertFalse(r3.get("llm_fallback", False))
             self.assertEqual(r3["telemetry"]["stop_reason"], "deadline")
             self.assertEqual(r3["hits"][0]["ref"], alpha_ref)

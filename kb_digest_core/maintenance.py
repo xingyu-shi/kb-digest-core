@@ -147,6 +147,38 @@ def sync_cairn_kb(
         }
 
     is_git = (root / ".git").exists()
+    if is_git:
+        git_dir_res = _run_git(root, ["rev-parse", "--absolute-git-dir"])
+        git_dir = Path(git_dir_res.stdout.strip()) if git_dir_res.returncode == 0 and git_dir_res.stdout.strip() else root / ".git"
+        if (git_dir / "rebase-merge").exists() or (git_dir / "rebase-apply").exists() or (git_dir / "MERGE_HEAD").exists():
+            return {
+                "status": "rebase_in_progress",
+                "cairn_root": str(root),
+                "next_step": "Finish or abort the existing rebase/merge in cairn/ before running `kb-digest sync`.",
+            }
+        br_res = _run_git(root, ["symbolic-ref", "--short", "HEAD"])
+        current_branch = br_res.stdout.strip() if br_res.returncode == 0 and br_res.stdout.strip() else ""
+        head_present = _run_git(root, ["rev-parse", "--verify", "HEAD"]).returncode == 0
+        if head_present and not current_branch:
+            return {
+                "status": "detached_head",
+                "branch": branch.strip() if branch and branch.strip() else "",
+                "cairn_root": str(root),
+                "next_step": "Checkout the target branch before running `kb-digest sync`.",
+            }
+        if branch and branch.strip():
+            requested_branch = branch.strip()
+            # `git pull --rebase` rebases the checked-out branch; validate the branch
+            # BEFORE touching the remote configuration or kb-config.json.
+            if requested_branch != current_branch:
+                return {
+                    "status": "branch_mismatch",
+                    "branch": requested_branch,
+                    "current_branch": current_branch,
+                    "cairn_root": str(root),
+                    "next_step": f"Checkout {requested_branch} before running `kb-digest sync --branch {requested_branch}`.",
+                }
+
     if remote_url and remote_url.strip():
         clean_url = remote_url.strip()
         if not is_git:
@@ -189,14 +221,6 @@ def sync_cairn_kb(
                 "next_step": "Run `kb-digest sync --remote <git-url>` to configure the team cairn remote on demand.",
             }
 
-    git_dir = root / ".git"
-    if (git_dir / "rebase-merge").exists() or (git_dir / "rebase-apply").exists() or (git_dir / "MERGE_HEAD").exists():
-        return {
-            "status": "rebase_in_progress",
-            "cairn_root": str(root),
-            "next_step": "Finish or abort the existing rebase/merge in cairn/ before running `kb-digest sync`.",
-        }
-
     status_res = _run_git(root, ["status", "--porcelain"])
     dirty_files = [ln for ln in status_res.stdout.splitlines() if ln.strip()]
     if dirty_files:
@@ -209,11 +233,9 @@ def sync_cairn_kb(
 
     head_check = _run_git(root, ["rev-parse", "--verify", "HEAD"])
     has_head = head_check.returncode == 0
-    if branch and branch.strip():
-        active_branch = branch.strip()
-    else:
-        br_res = _run_git(root, ["symbolic-ref", "--short", "HEAD"])
-        active_branch = br_res.stdout.strip() if br_res.returncode == 0 and br_res.stdout.strip() else "main"
+    br_res = _run_git(root, ["symbolic-ref", "--short", "HEAD"])
+    current_branch = br_res.stdout.strip() if br_res.returncode == 0 and br_res.stdout.strip() else ""
+    active_branch = branch.strip() if branch and branch.strip() else (current_branch or "main")
 
     fetch_res = _run_git(root, ["fetch", "origin"])
     if fetch_res.returncode != 0:

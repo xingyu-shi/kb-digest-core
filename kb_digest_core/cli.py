@@ -963,7 +963,7 @@ def cmd_sync(args, state_dir: Path) -> int:
         runtime=args.agent_runtime or ("auto" if args.backend else cfg.agent_runtime),
     )
     print(json.dumps(res, ensure_ascii=False, indent=2))
-    return 0 if res.get("status") in ("synced", "dry_run") else 2 if res.get("status") in ("setup_required", "conflict", "dirty_working_tree", "rebase_in_progress") else 1
+    return 0 if res.get("status") in ("synced", "dry_run") else 2 if res.get("status") in ("setup_required", "conflict", "dirty_working_tree", "rebase_in_progress", "branch_mismatch", "detached_head") else 1
 
 
 def cmd_tidy(args, state_dir: Path) -> int:
