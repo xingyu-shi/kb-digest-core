@@ -8,6 +8,7 @@
 [![Dependencies: Zero](https://img.shields.io/badge/dependencies-zero%20(stdlib)-059669)](#why-kb-digest-core)
 [![Platforms](https://img.shields.io/badge/platforms-macOS%20%7C%20Linux%20%7C%20Windows-475569)](#quick-start)
 [![Homebrew Tap](https://img.shields.io/badge/homebrew-xingyu--shi%2Ftap-FBB040?logo=homebrew&logoColor=white)](#quick-start)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
 [Quick Start](#quick-start) · [How It Works](#how-it-works) · [Commands](#everyday-commands) · [Benchmarks](#benchmarks) · [Docs](#documentation) · [Contributing](#contributing)
 
@@ -151,3 +152,7 @@ Measured on `2026-12-29` using a frontier flash model (`pi`, `low` thinking).
 ## Contributing
 
 Contributions, bug reports, and docs improvements are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md) for testing, zero-dependency rules, downstream mirror syncing, and release workflows.
+
+## License
+
+MIT © 2026 xingyu-shi. See [LICENSE](LICENSE) for details.

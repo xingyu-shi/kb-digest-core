@@ -62,6 +62,7 @@ def render_formula(
         "class KbDigest < Formula\n"
         '  desc "Unified, model-agnostic, stdlib-only autonomous KB digest & search core"\n'
         f'  homepage "{homepage}"\n'
+        '  license "MIT"\n'
         f'  url "{repo_url}",\n'
         f'      tag:      "{tag}",\n'
         f'      revision: "{revision}"\n'

@@ -7,6 +7,7 @@ name = "kb-digest-core"
 version = "0.2.1"
 description = "Unified, model-agnostic, stdlib-only autonomous knowledge digest core for multi-agent personal KBs and team gateways."
 readme = "README.md"
+license = { text = "MIT" }
 requires-python = ">=3.11"
 dependencies = []
 
