@@ -12,7 +12,7 @@
 
 **English** | [简体中文](README.zh-CN.md)
 
-[Key Features](#key-features) · [Quick Example](#quick-example) · [Quick Start](#quick-start) · [Everyday Commands](#everyday-commands) · [How It Works](#how-it-works) · [Benchmarks](#benchmarks) · [Docs](#documentation)
+[Scenarios](#real-world-scenarios) · [Key Features](#key-features) · [Quick Example](#quick-example) · [Quick Start](#quick-start) · [Everyday Commands](#everyday-commands) · [How It Works](#how-it-works) · [Benchmarks](#benchmarks) · [Docs](#documentation)
 
 </div>
 
@@ -27,6 +27,15 @@ Useful design decisions, debugging findings, and project conventions naturally s
 1. **Work as usual** across Pi, Codex, Claude Code, or Antigravity.
 2. **Compile in the background** — reads existing notes first, patches the right page instead of duplicating it, and keeps secrets out of shared docs.
 3. **Search from anywhere** — fast local lookups or citation-verified answers in your terminal or inside any agent.
+
+## Real-World Scenarios
+
+- **Solve a bug in Codex, reuse the fix in Claude Code** — Debugging findings, obscure SDK quirks, and root-cause fixes uncovered in one agent become immediately searchable via `/kb` from any other agent instead of re-investigating from scratch.
+- **New laptop, zero amnesia** — Switching machines, reinstalling your OS, or changing AI tools normally wipes local chat context. Because the KB is plain Markdown synced via Git (`kb-digest sync`), cloning your repo on a new machine restores your full engineering memory for every agent.
+- **Turn solo troubleshooting into shared team knowledge — safely** — Architecture decisions, runbooks, and service gotchas go into shared `cairn/` (syncable via Git for teammates and onboarding), while local paths, drafts, and private TODOs stay in `personal/`, enforced by secret redaction and an independent fail-closed safety critic.
+- **Docs that evolve with the code instead of going stale** — When a retry policy, port, or API contract changes in a later session, read-before-edit patches the existing page in place rather than piling up conflicting `v2-final.md` notes.
+- **Effortless weekly standups and review prep** — Optional deterministic channels maintain `tasks/` and `weekly/YYYY-MM.md` during digest with zero extra LLM calls, and `kb-digest growth-summary` compiles multi-month progress when review season arrives.
+- **Jump back into a dormant repo in seconds** — Months later, ask in English or Chinese (`--mode answer`) why a workaround or design trade-off exists and get a concise answer grounded strictly in verified citations from files actually read.
 
 ## Key Features
 
@@ -80,7 +89,7 @@ cd kb-digest-core
 python3 -m kb_digest_core.cli setup
 ```
 
-The interactive **6-step arrow-key setup wizard** auto-migrates legacy v1 configs (with a `.v1.bak` backup), detects installed agents and LLM runtimes, installs the `kb` and `kb-digest` skills plus a `kb-digest` CLI shim, and optionally enables a 5-minute background schedule.
+The interactive **6-step arrow-key setup wizard** auto-scaffolds any plain Markdown folder if needed (no Obsidian required), auto-migrates legacy v1 configs (with a `.v1.bak` backup), detects installed agents and LLM runtimes, installs the `kb` and `kb-digest` skills plus a `kb-digest` CLI shim, and optionally enables a 5-minute background schedule.
 
 ## Supported Ecosystem
 
