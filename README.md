@@ -2,7 +2,7 @@
 
 # kb-digest-core
 
-**Turn your AI coding sessions into a clean, searchable Obsidian knowledge base — automatically, locally, with zero dependencies.**
+**Turn your AI coding sessions into a human-readable, agent-searchable Markdown knowledge base — automatically, locally, with zero dependencies.**
 
 [![Python >= 3.11](https://img.shields.io/badge/python-%3E%3D3.11-3776AB?logo=python&logoColor=white)](pyproject.toml)
 [![Dependencies: Zero](https://img.shields.io/badge/dependencies-zero%20(stdlib)-059669)](#why-kb-digest-core)
@@ -22,7 +22,7 @@
 
 Valuable engineering decisions, debugging gotchas, and architecture notes get buried inside hundreds of AI coding chats every week. Copying them out manually does not scale; dumping raw transcripts into notes turns a wiki into noise.
 
-`kb-digest-core` watches your coding sessions in the background, reads existing notes before editing, filters sensitive details into private scope, and compiles concise, cross-linked Markdown into your Obsidian vault — then lets you search and synthesize grounded answers right from the terminal or inside your agent.
+`kb-digest-core` watches your coding sessions in the background, reads existing notes before editing, filters sensitive details into private scope, and compiles concise, cross-linked Markdown into a plain-file knowledge base — built both for humans to read and edit (in Obsidian, VS Code, Logseq, Git, or any Markdown tool) and for AI agents to search and synthesize grounded answers.
 
 - **Zero dependencies, truly cross-platform**: Pure Python `>= 3.11` standard library. No `pip`, no `uv`, no vector database, no Docker required on macOS, Linux, or Windows.
 - **Works across your coding agents**: Discovers sessions from Pi, OpenAI Codex, Claude Code, and Antigravity, and installs the `kb` and `kb-digest` skills directly into the agents you pick.
@@ -38,6 +38,7 @@ Valuable engineering decisions, debugging gotchas, and architecture notes get bu
 | **Coding Agents** | Pi Agent, OpenAI Codex, Claude Code, Antigravity, plus custom session JSON (`manual`) |
 | **Agent Runtimes & LLM Backends** | `auto`, `pi` (`pi-rpc`), `openai` (`openai-compat`), `claude` (`claude-cli`), `codex` (`codex-cli`), and host adapters (e.g. PydanticAI) |
 | **Bundled Skills** | `kb` (search & index tooling) and `kb-digest` (on-demand session digest) |
+| **Knowledge Format** | Plain Markdown + YAML frontmatter + `[[wikilinks]]` — no lock-in (works with Obsidian, VS Code, Logseq, Git, or any editor) |
 | **Knowledge Outputs** | Shared team KB (`cairn/`), private notes (`personal/`), task board (`tasks/`), monthly weekly logs (`weekly/`), learning & profile notes |
 | **Background Scheduling** | macOS `LaunchAgent`, Windows Task Scheduler (`schtasks`), Linux `cron` / `systemd` templates |
 
@@ -132,7 +133,7 @@ Measured on `2026-12-29` using a frontier flash model (`pi`, `low` thinking).
 | Uncached tokens | baseline | — | **-73.7%** |
 | Average latency per session | 151.0s | **37.3s** | **4.05× faster** |
 
-### Read-Side Search (492-Article Obsidian KB)
+### Read-Side Search (492-Article Markdown KB)
 
 | Evaluation | Result |
 |---|---|

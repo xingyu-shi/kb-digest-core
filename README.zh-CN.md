@@ -2,7 +2,7 @@
 
 # kb-digest-core
 
-**将你的 AI 编程会话自动整理为整洁、可检索的 Obsidian 知识库 —— 本地运行、零第三方依赖。**
+**将你的 AI 编程会话自动整理为人可读、AI 易检索的 Markdown 知识库 —— 本地运行、零第三方依赖。**
 
 [![Python >= 3.11](https://img.shields.io/badge/python-%3E%3D3.11-3776AB?logo=python&logoColor=white)](pyproject.toml)
 [![零依赖](https://img.shields.io/badge/dependencies-zero%20(stdlib)-059669)](#为什么选择-kb-digest-core)
@@ -22,7 +22,7 @@
 
 每周大量的架构决策、排查经验与工程约定都散落在数百条 AI 编程对话里。手工搬运难以持续，直接把原始记录塞进笔记又会把知识库变成噪音。
 
-`kb-digest-core` 在后台自动扫描你的编程会话，先读取既有文档再做增量更新，把敏感信息隔离到私有目录，编译出结构清晰、互相链接的 Markdown 写入 Obsidian Vault —— 并支持在终端或 Agent 内秒级检索和基于原文的引用问答。
+`kb-digest-core` 在后台自动扫描你的编程会话，先读取既有文档再做增量更新，把敏感信息隔离到私有目录，编译出结构清晰、互相链接的纯文本 Markdown 知识库（不绑定特定笔记软件，兼容 Obsidian、VS Code、Logseq、Git 或任意 Markdown 工具）—— 既方便人类顺畅阅读与编辑，也便于 AI Agent 精准检索和基于原文的引用问答。
 
 - **零依赖，真正跨平台**：纯 Python `>= 3.11` 标准库实现，无需 `pip`、`uv`、向量数据库或 Docker，支持 macOS、Linux 与 Windows。
 - **多 Coding Agent 原生适配**：自动发现 Pi、OpenAI Codex、Claude Code 与 Antigravity 会话，按你的选择安装 `kb` 和 `kb-digest` 技能。
@@ -38,6 +38,7 @@
 | **Coding Agent** | Pi Agent、OpenAI Codex、Claude Code、Antigravity，及自定义会话 JSON（`manual`） |
 | **Agent Runtime 与 LLM 后端** | `auto`、`pi`（`pi-rpc`）、`openai`（`openai-compat`）、`claude`（`claude-cli`）、`codex`（`codex-cli`），及宿主适配器（如 PydanticAI） |
 | **内置技能** | `kb`（检索与索引工具）和 `kb-digest`（按需整理当前会话） |
+| **知识库格式** | 纯 Markdown + YAML frontmatter + `[[wikilink]]`（不绑定特定工具，兼容 Obsidian、VS Code、Logseq、Git 等） |
 | **知识输出** | 共享团队库（`cairn/`）、个人私有库（`personal/`）、任务看板（`tasks/`）、月度周报（`weekly/`）、学习与画像笔记 |
 | **后台调度** | macOS `LaunchAgent`、Windows 计划任务（`schtasks`）、Linux `cron` / `systemd` 模板 |
 
@@ -132,7 +133,7 @@ kb-digest install --interval 300        # 安装或刷新后台定时任务
 | 未缓存 Token 消耗 | 基线 | — | **-73.7%** |
 | 单会话平均耗时 | 151.0s | **37.3s** | **4.05× 加速** |
 
-### 读侧检索（492 篇 Obsidian 知识库）
+### 读侧检索（492 篇 Markdown 知识库）
 
 | 评测项 | 结果 |
 |---|---|
