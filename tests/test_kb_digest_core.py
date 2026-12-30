@@ -4346,6 +4346,132 @@ class TestDualTriggerPipelineAndCLI(unittest.TestCase):
                 chk = subprocess.run([ruby_bin, "-c", str(fp_rb)], capture_output=True, text=True, check=False)
                 self.assertEqual(chk.returncode, 0, chk.stderr)
 
+    def test_search_timeout_fallback_and_phase2_low_budget_guard(self):
+        import types
+        import unittest.mock as mock
+        from kb_digest_core.agent_runtime import AgentRuntimeRun
+        from kb_digest_core.search_engine import SearchBudgets, kb_search
+        from kb_digest_core.vault_index import VaultIndex
+
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            roots = self._make_vault(root)
+            cairn = roots["cairn"]
+            alpha = cairn / "projects" / "a" / "alpha.md"
+            beta = cairn / "projects" / "b" / "beta.md"
+            alpha.parent.mkdir(parents=True, exist_ok=True)
+            beta.parent.mkdir(parents=True, exist_ok=True)
+            alpha.write_text(
+                "---\ntitle: Alpha Service\ndescription: Primary service\ntags: [alpha]\n---\n\n"
+                "# Alpha Service\n\nXYZZY_SHARED_TOKEN is handled by Alpha at port 8443.\n",
+                encoding="utf-8",
+            )
+            beta.write_text(
+                "---\ntitle: Beta Mirror\ndescription: Secondary mirror\ntags: [beta]\n---\n\n"
+                "# Beta Mirror\n\nXYZZY_SHARED_TOKEN also appears in Beta fallback notes.\n",
+                encoding="utf-8",
+            )
+            vi = VaultIndex(roots)
+            alpha_ref = "cairn:projects/a/alpha.md"
+
+            class _FakeRuntime:
+                name = "fake-rt"
+                native_tools = True
+
+                def __init__(self, fn):
+                    self._fn = fn
+
+                def is_available(self) -> bool:
+                    return True
+
+                def run_tool_session(self, **kwargs):
+                    return self._fn(kwargs["tool_executor"])
+
+            dummy_llm = CallableLLMClient(lambda *_a: {})
+
+            # 1. Phase 1 timeout before `finish` -> lexical fallback (NOT silent empty hits)
+            rt_p1_abort = _FakeRuntime(
+                lambda _exec: AgentRuntimeRun(
+                    runtime="fake-rt",
+                    turns=1,
+                    tool_calls=0,
+                    usage={},
+                    final_text="",
+                    aborted=True,
+                    stop_reason="deadline",
+                )
+            )
+            r1 = kb_search(vi, "XYZZY_SHARED_TOKEN", mode="answer", llm=dummy_llm, runtime=rt_p1_abort)
+            self.assertTrue(r1["llm_fallback"])
+            self.assertFalse(r1["llm_used"])
+            self.assertEqual(r1["catalog_stage"], "lexical_only")
+            self.assertEqual(r1["telemetry"]["stop_reason"], "deadline")
+            self.assertTrue(any(h["ref"] == alpha_ref for h in r1["hits"]))
+            self.assertEqual(r1["answer"], "")
+
+            # 2. Low remaining budget after Phase 1 `finish` -> skips Phase 2 and keeps Phase 1 result
+            clock = {"t": 100.0}
+            fake_time = types.SimpleNamespace(monotonic=lambda: clock["t"])
+
+            def _low_budget_flow(exec_tool):
+                exec_tool("read_article", {"refs": [alpha_ref], "focus": "XYZZY_SHARED_TOKEN"})
+                # Advance past 80% of 20s deadline (remaining 2.0s <= min(10.0, 20.0 * 0.2) = 4.0s)
+                clock["t"] += 18.0
+                out = exec_tool("finish", {
+                    "has_relevant_match": True,
+                    "matches": [{"ref": alpha_ref, "reason": "Alpha handles token"}],
+                    "answer": "Alpha handles XYZZY_SHARED_TOKEN at port 8443.",
+                    "answer_sufficient": True,
+                    "citations": [alpha_ref],
+                })
+                self.assertTrue(out["terminate"])
+                return AgentRuntimeRun(runtime="fake-rt", turns=2, tool_calls=2, usage={}, final_text="", aborted=False, stop_reason="finish")
+
+            with mock.patch("kb_digest_core.search_engine.time", fake_time):
+                r2 = kb_search(
+                    vi,
+                    "XYZZY_SHARED_TOKEN",
+                    mode="answer",
+                    llm=dummy_llm,
+                    runtime=_FakeRuntime(_low_budget_flow),
+                    budgets=SearchBudgets(deadline_seconds=20.0),
+                )
+            self.assertTrue(r2["llm_used"])
+            self.assertFalse(r2.get("llm_fallback", False))
+            self.assertEqual(r2["telemetry"]["stop_reason"], "phase2_skipped_low_budget")
+            self.assertEqual(r2["hits"][0]["ref"], alpha_ref)
+            self.assertIn("8443", r2["answer"])
+            self.assertEqual(r2["citations"], [alpha_ref])
+
+            # 3. Phase 2 enters on BM25F delta then hits deadline -> preserves Phase 1 result
+            def _p2_abort_flow(exec_tool):
+                exec_tool("read_article", {"refs": [alpha_ref], "focus": "XYZZY_SHARED_TOKEN"})
+                out = exec_tool("finish", {
+                    "has_relevant_match": True,
+                    "matches": [{"ref": alpha_ref, "reason": "Alpha handles token"}],
+                    "answer": "Alpha handles XYZZY_SHARED_TOKEN at port 8443.",
+                    "answer_sufficient": True,
+                    "citations": [alpha_ref],
+                })
+                self.assertFalse(out["terminate"])
+                self.assertIn("PHASE 2", out["text"])
+                return AgentRuntimeRun(runtime="fake-rt", turns=2, tool_calls=2, usage={}, final_text="", aborted=True, stop_reason="deadline")
+
+            r3 = kb_search(
+                vi,
+                "XYZZY_SHARED_TOKEN",
+                mode="answer",
+                llm=dummy_llm,
+                runtime=_FakeRuntime(_p2_abort_flow),
+                budgets=SearchBudgets(deadline_seconds=60.0),
+            )
+            self.assertTrue(r3["llm_used"])
+            self.assertFalse(r3.get("llm_fallback", False))
+            self.assertEqual(r3["telemetry"]["stop_reason"], "deadline")
+            self.assertEqual(r3["hits"][0]["ref"], alpha_ref)
+            self.assertIn("8443", r3["answer"])
+            self.assertEqual(r3["citations"], [alpha_ref])
+
 
 if __name__ == "__main__":
     unittest.main()

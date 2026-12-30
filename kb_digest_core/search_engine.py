@@ -913,8 +913,9 @@ class _SearchSessionCtx:
         self.final_data = dict(self.phase1_data)
         if can_fast_exit:
             return True, ""
-        if (self.deadline - time.monotonic()) <= 3.0:
-            self.stop_reason = "deadline"
+        min_p2_remaining = min(10.0, float(self.eff_budgets.deadline_seconds) * 0.2)
+        if (self.deadline - time.monotonic()) <= min_p2_remaining:
+            self.stop_reason = "phase2_skipped_low_budget" if self.phase1_finished else "deadline"
             return True, ""
 
         rem_read_slots = max(0, self.eff_budgets.max_read_articles - len(self.already_read))
@@ -1107,6 +1108,61 @@ class _SearchSessionCtx:
         return None
 
     def finalize(self) -> dict[str, Any]:
+        def _make_telemetry(bm25_delta_promoted: list[str]) -> dict[str, Any]:
+            return {
+                "phase1_steps": self.phase1_steps,
+                "phase2_steps": self.phase2_steps,
+                "total_steps": self.phase1_steps + self.phase2_steps,
+                "elapsed_seconds": round(time.monotonic() - self.t_start, 2),
+                "stop_reason": self.stop_reason,
+                "folders_listed": self.list_state.listed_order,
+                "list_docs_emitted": self.list_state.total_docs_emitted,
+                "schema_repairs": self.schema_repairs,
+                "search_in_kb_calls": self.search_calls,
+                "articles_read": list(self.read_order),
+                "duplicate_read_blocks": self.read_counters["duplicate_read_blocks"],
+                "bm25_delta_count": len(self.bm25_delta_refs),
+                "bm25_delta_promoted": bm25_delta_promoted,
+                "phase1_matches": self.phase1_match_refs,
+                "session_reused": False,
+                "runtime": self.sess_runtime,
+                "native_tools": self.sess_native,
+                "actions": self.actions_log,
+            }
+
+        unfinished_abort = (
+            not self.phase1_finished
+            and not self.final_data
+            and self.stop_reason in ("deadline", "phase1_step_cap", "phase2_step_cap", "noop_streak", "error_mid_session")
+        )
+        if unfinished_abort:
+            fb_result: dict[str, Any] = {
+                **self.fast_res,
+                "query": self.query,
+                "scope": self.namespace if self.namespace else "all",
+                "hits": self.fast_res["hits"][: self.top_k],
+                "mode": self.clean_mode,
+                "llm_used": False,
+                "llm_fallback": True,
+                "llm_error": self.llm_error or f"unfinished_session:{self.stop_reason}",
+                "catalog_stage": "lexical_only",
+                "catalog_size": len(self.seen_refs),
+                "progressive_folders_loaded": self.list_state.listed_order,
+                "llm_calls": len(self.calls_made),
+                "llm_usage": self.usage_acc,
+                "telemetry": _make_telemetry([]),
+            }
+            if self.clean_mode == "answer":
+                fb_result.update({
+                    "answer": "",
+                    "answer_sufficient": False,
+                    "citations": [],
+                    "read_refs": list(self.read_order),
+                    "read_bytes": self.read_counters["read_bytes"],
+                    "full_source_bytes": self.read_counters["full_source_bytes"],
+                })
+            return fb_result
+
         has_match = bool(self.final_data.get("has_relevant_match", False))
         hits, seen_hits = _normalize_matches(
             self.final_data.get("matches") if has_match else [],
@@ -1152,26 +1208,7 @@ class _SearchSessionCtx:
         )
 
         bm25_delta_promoted = [r for r in (h["ref"] for h in hits) if r in self.bm25_delta_refs]
-        telemetry = {
-            "phase1_steps": self.phase1_steps,
-            "phase2_steps": self.phase2_steps,
-            "total_steps": self.phase1_steps + self.phase2_steps,
-            "elapsed_seconds": round(time.monotonic() - self.t_start, 2),
-            "stop_reason": self.stop_reason,
-            "folders_listed": self.list_state.listed_order,
-            "list_docs_emitted": self.list_state.total_docs_emitted,
-            "schema_repairs": self.schema_repairs,
-            "search_in_kb_calls": self.search_calls,
-            "articles_read": list(self.read_order),
-            "duplicate_read_blocks": self.read_counters["duplicate_read_blocks"],
-            "bm25_delta_count": len(self.bm25_delta_refs),
-            "bm25_delta_promoted": bm25_delta_promoted,
-            "phase1_matches": self.phase1_match_refs,
-            "session_reused": False,
-            "runtime": self.sess_runtime,
-            "native_tools": self.sess_native,
-            "actions": self.actions_log,
-        }
+        telemetry = _make_telemetry(bm25_delta_promoted)
 
         result: dict[str, Any] = {
             "query": self.query,
