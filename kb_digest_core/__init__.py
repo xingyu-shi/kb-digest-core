@@ -81,7 +81,7 @@ from .work_items import (
     normalize_work_item_key,
 )
 
-__version__ = "0.2.2"
+__version__ = "0.2.3"
 __all__ = [
     "AccessPolicy",
     "AgentDigestResult",
