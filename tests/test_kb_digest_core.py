@@ -4351,6 +4351,7 @@ class TestDualTriggerPipelineAndCLI(unittest.TestCase):
             self.assertTrue(wf_path.is_file())
             wf_txt = wf_path.read_text(encoding="utf-8")
             self.assertIn("release_homebrew.py", wf_txt)
+            self.assertIn("environment: Homebrew-Tap", wf_txt)
             self.assertIn("--tap-only", wf_txt)
             self.assertIn("HOMEBREW_TAP_TOKEN", wf_txt)
 

@@ -296,7 +296,7 @@ python3 scripts/release_homebrew.py <version>
 ```
 
 > [!note] GitHub Actions 自动更新 Formula
-> 仓库提供 [.github/workflows/release-homebrew.yml](../.github/workflows/release-homebrew.yml)：推送 `v*` tag（或手动触发 `workflow_dispatch`）会自动跑单元测试、校验 Formula 语法并调用 `scripts/release_homebrew.py --tap-only` 更新 `xingyu-shi/homebrew-tap`。需在 `kb-digest-core` Secrets 中配置对 `xingyu-shi/homebrew-tap` 具备 `Contents: Read and write` 权限的 Fine-grained PAT（命名为 `HOMEBREW_TAP_TOKEN`）；未配置时会打印 warning 并跳过推送。
+> 仓库提供 [.github/workflows/release-homebrew.yml](../.github/workflows/release-homebrew.yml)：推送 `v*` tag（或手动触发 `workflow_dispatch`）会自动跑单元测试、校验 Formula 语法并调用 `scripts/release_homebrew.py --tap-only` 更新 `xingyu-shi/homebrew-tap`。需在 `kb-digest-core` 的 `Homebrew-Tap` GitHub Actions Environment Secrets 中配置对 `xingyu-shi/homebrew-tap` 具备 `Contents: Read and write` 权限的 Fine-grained PAT（命名为 `HOMEBREW_TAP_TOKEN`）；未配置时会打印 warning 并跳过推送。
 
 > 从本地开发仓库迁移至 Homebrew 后，运行一次 `kb-digest install` 与 `kb-digest agents install <agent> --force`，即可将 LaunchAgent 与技能软链切换到稳定的 `/opt/homebrew/opt/kb-digest/libexec`（升级不受 Cellar 版本号变化影响）。
 

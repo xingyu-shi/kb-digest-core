@@ -65,7 +65,7 @@ brew install xingyu-shi/tap/kb-digest
 brew update && brew upgrade xingyu-shi/tap/kb-digest
 # Release a new version locally (tags kb-digest-core, updates Formula, pushes both):
 python3 scripts/release_homebrew.py <version>
-# Or push a `v*` tag to trigger `.github/workflows/release-homebrew.yml` (requires `HOMEBREW_TAP_TOKEN` secret with Contents: Read and write on `xingyu-shi/homebrew-tap`).
+# Or push a `v*` tag to trigger `.github/workflows/release-homebrew.yml` (requires `HOMEBREW_TAP_TOKEN` secret in the `Homebrew-Tap` environment with Contents: Read and write on `xingyu-shi/homebrew-tap`).
 ```
 
 ## Benchmarks (2026-12-29)

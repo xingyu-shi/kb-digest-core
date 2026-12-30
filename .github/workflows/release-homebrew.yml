@@ -17,6 +17,7 @@ permissions:
 jobs:
   release-homebrew:
     runs-on: ubuntu-latest
+    environment: Homebrew-Tap
     steps:
       - name: Checkout kb-digest-core
         uses: actions/checkout@v4
@@ -62,7 +63,7 @@ jobs:
             echo "has_token=true" >> "$GITHUB_OUTPUT"
           else
             echo "has_token=false" >> "$GITHUB_OUTPUT"
-            echo "::warning::HOMEBREW_TAP_TOKEN secret is not configured; skipping automatic push to xingyu-shi/homebrew-tap. Add a Fine-grained PAT with Contents: Read and write on xingyu-shi/homebrew-tap."
+            echo "::warning::HOMEBREW_TAP_TOKEN secret is not configured in environment Homebrew-Tap; skipping automatic push to xingyu-shi/homebrew-tap. Add a Fine-grained PAT with Contents: Read and write on xingyu-shi/homebrew-tap."
           fi
 
       - name: Checkout homebrew-tap
