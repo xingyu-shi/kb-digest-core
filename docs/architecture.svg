@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 1160"
-     font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', Roboto, sans-serif">
+     font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', sans-serif">
   <defs>
     <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
       <stop offset="0%" stop-color="#fafbfc"/>
@@ -88,73 +88,73 @@
 
   <!-- Header -->
   <g data-flow="all">
-    <text x="720" y="38" text-anchor="middle" font-size="25" font-weight="700" fill="#0f172a">kb-digest-core 统一分层架构图</text>
-    <text x="720" y="62" text-anchor="middle" font-size="12.5" fill="#64748b">单核双宿主 · Python ≥3.11 零依赖 · 跨平台 (macOS/Linux/Win) · 本地与团队共用同一写/读/评审引擎</text>
+    <text x="720" y="38" text-anchor="middle" font-size="25" font-weight="700" fill="#0f172a">kb-digest-core Unified Layered Architecture</text>
+    <text x="720" y="62" text-anchor="middle" font-size="12.5" fill="#64748b">Single Core, Dual Hosts · Python ≥3.11 Zero-Dep · Cross-Platform (macOS/Linux/Win) · Shared Write / Search / Critic Engine</text>
   </g>
 
   <!-- ==================== LAYER 1: ENTRY POINTS & HOST ADAPTERS ==================== -->
-  <text x="720" y="90" text-anchor="middle" font-size="10.5" font-weight="700" fill="#64748b" letter-spacing="0.09em">LAYER 1 · ENTRY POINTS &amp; HOST ADAPTERS (入口与差异化适配层)</text>
+  <text x="720" y="90" text-anchor="middle" font-size="10.5" font-weight="700" fill="#64748b" letter-spacing="0.09em">LAYER 1 · ENTRY POINTS &amp; HOST ADAPTERS</text>
 
   <g data-flow="auto" filter="url(#cardShadow)">
     <rect x="30" y="102" width="330" height="136" rx="12" fill="url(#darkGrad)"/>
     <rect x="46" y="114" width="54" height="19" rx="4" fill="#0ea5e9"/>
     <text x="73" y="127" text-anchor="middle" font-size="9.5" font-weight="700" fill="#ffffff">LOCAL</text>
-    <text x="110" y="128.5" font-size="13.5" font-weight="700" fill="#ffffff">① 本地自动 / 手动 Digest</text>
-    <text x="46" y="150" font-size="9.2" fill="#7dd3fc" font-family="ui-monospace, Menlo, monospace">LaunchAgent / schtasks / cron · /kb-digest</text>
-    <text x="46" y="172" font-size="9.6" fill="#e2e8f0">• 4 源: Pi / Codex / Claude / Antigravity</text>
-    <text x="46" y="192" font-size="9.6" fill="#e2e8f0">• SHA-256 增量窗口 (38KB) + 宽容脱敏</text>
-    <text x="46" y="212" font-size="9.6" fill="#5eead4">• 双触发 (idle≥1h / max≥5h) · manual 不推游标</text>
+    <text x="110" y="128.5" font-size="12.8" font-weight="700" fill="#ffffff">① Local Auto / Manual Digest</text>
+    <text x="46" y="150" font-size="8.8" fill="#7dd3fc" font-family="ui-monospace, Menlo, monospace">LaunchAgent / schtasks / cron · /kb-digest</text>
+    <text x="46" y="172" font-size="9.0" fill="#e2e8f0">• 4 sources: Pi / Codex / Claude / Antigravity</text>
+    <text x="46" y="192" font-size="9.0" fill="#e2e8f0">• SHA-256 delta window (38KB) + lenient redact</text>
+    <text x="46" y="212" font-size="9.0" fill="#5eead4">• Dual trigger (idle≥1h / max≥5h) · manual safe</text>
   </g>
 
   <g data-flow="team" filter="url(#cardShadow)">
     <rect x="380" y="102" width="330" height="136" rx="12" fill="url(#darkGrad)"/>
     <rect x="396" y="114" width="50" height="19" rx="4" fill="#6366f1"/>
     <text x="421" y="127" text-anchor="middle" font-size="9.5" font-weight="700" fill="#ffffff">TEAM</text>
-    <text x="456" y="128.5" font-size="13.5" font-weight="700" fill="#ffffff">② 团队群聊网关 Digest</text>
-    <text x="396" y="150" font-size="9.2" fill="#c7d2fe" font-family="ui-monospace, Menlo, monospace">Team Gateway · 定时群聊 / /kb-digest</text>
-    <text x="396" y="172" font-size="9.6" fill="#e2e8f0">• Teams 群聊窗口 + 严格脱敏 (strict=True)</text>
-    <text x="396" y="192" font-size="9.6" fill="#e2e8f0">• 按需挂载 fetch_older / read_attachment</text>
-    <text x="396" y="212" font-size="9.6" fill="#5eead4">• 附件切片证据 + 防 bot 回声循环校验</text>
+    <text x="456" y="128.5" font-size="12.8" font-weight="700" fill="#ffffff">② Team Gateway Digest</text>
+    <text x="396" y="150" font-size="8.8" fill="#c7d2fe" font-family="ui-monospace, Menlo, monospace">Team Gateway · scheduled chat / /kb-digest</text>
+    <text x="396" y="172" font-size="9.0" fill="#e2e8f0">• Team chat window + strict redact (strict=True)</text>
+    <text x="396" y="192" font-size="9.0" fill="#e2e8f0">• Optional fetch_older / read_attachment tools</text>
+    <text x="396" y="212" font-size="9.0" fill="#5eead4">• Attachment slice evidence + anti-bot-echo gate</text>
   </g>
 
   <g data-flow="search" filter="url(#cardShadow)">
     <rect x="730" y="102" width="330" height="136" rx="12" fill="url(#darkGrad)"/>
     <rect x="746" y="114" width="60" height="19" rx="4" fill="#0d9488"/>
     <text x="776" y="127" text-anchor="middle" font-size="9.5" font-weight="700" fill="#ffffff">SEARCH</text>
-    <text x="816" y="128.5" font-size="13.5" font-weight="700" fill="#ffffff">③ 统一检索 &amp; 聚焦读取</text>
-    <text x="746" y="150" font-size="9.2" fill="#5eead4" font-family="ui-monospace, Menlo, monospace">kb-digest search · team_kb_lookup(search)</text>
-    <text x="746" y="172" font-size="9.6" fill="#e2e8f0">• 本地 /kb (fast | rerank | answer)</text>
-    <text x="746" y="192" font-size="9.6" fill="#e2e8f0">• 团队前台语义检索 &amp; 写前查重共用引擎</text>
-    <text x="746" y="212" font-size="9.6" fill="#7dd3fc">• read --focus 表格表头保真聚焦切片</text>
+    <text x="816" y="128.5" font-size="12.6" font-weight="700" fill="#ffffff">③ Unified Search &amp; Read</text>
+    <text x="746" y="150" font-size="8.8" fill="#5eead4" font-family="ui-monospace, Menlo, monospace">kb-digest search · team_kb_lookup(search)</text>
+    <text x="746" y="172" font-size="9.0" fill="#e2e8f0">• Local /kb modes: fast | rerank | answer</text>
+    <text x="746" y="192" font-size="9.0" fill="#e2e8f0">• Team semantic search &amp; pre-write dedup shared</text>
+    <text x="746" y="212" font-size="9.0" fill="#7dd3fc">• read --focus: header-safe section slicing</text>
   </g>
 
   <g data-flow="ops" filter="url(#cardShadow)">
     <rect x="1080" y="102" width="330" height="136" rx="12" fill="url(#darkGrad)"/>
     <rect x="1096" y="114" width="46" height="19" rx="4" fill="#f59e0b"/>
     <text x="1119" y="127" text-anchor="middle" font-size="9.5" font-weight="700" fill="#ffffff">OPS</text>
-    <text x="1152" y="128.5" font-size="13.5" font-weight="700" fill="#ffffff">④ 安装向导 &amp; 运维观测</text>
-    <text x="1096" y="150" font-size="9.2" fill="#fde68a" font-family="ui-monospace, Menlo, monospace">kb-digest setup / doctor / sync / tidy</text>
-    <text x="1096" y="172" font-size="9.6" fill="#e2e8f0">• 6 步向导 (自动 v1→v2) · 按需 sync / tidy</text>
-    <text x="1096" y="192" font-size="9.6" fill="#e2e8f0">• 13 项体检 · 按阶段 config set thinking</text>
-    <text x="1096" y="212" font-size="9.6" fill="#fde68a">• enable/disable · status · audit · retry</text>
+    <text x="1152" y="128.5" font-size="12.8" font-weight="700" fill="#ffffff">④ Setup Wizard &amp; Ops</text>
+    <text x="1096" y="150" font-size="8.8" fill="#fde68a" font-family="ui-monospace, Menlo, monospace">kb-digest setup / doctor / sync / tidy</text>
+    <text x="1096" y="172" font-size="9.0" fill="#e2e8f0">• 6-step TUI (auto v1→v2) · on-demand sync/tidy</text>
+    <text x="1096" y="192" font-size="9.0" fill="#e2e8f0">• 13-point doctor · per-stage thinking config</text>
+    <text x="1096" y="212" font-size="9.0" fill="#fde68a">• enable/disable · status · audit · retry</text>
   </g>
 
   <!-- Vertical convergence arrows Layer 1 -> Layer 2 -->
   <g data-flow="auto">
     <line x1="195" y1="238" x2="195" y2="300" stroke="#2563eb" stroke-width="2.4" marker-end="url(#arrowBlue)"/>
-    <text x="206" y="272" font-size="9.2" font-weight="600" fill="#1d4ed8">本地会话窗口</text>
+    <text x="206" y="272" font-size="9.0" font-weight="600" fill="#1d4ed8">Local sessions</text>
   </g>
   <g data-flow="team">
     <line x1="545" y1="238" x2="545" y2="300" stroke="#4f46e5" stroke-width="2.4" marker-end="url(#arrowIndigo)"/>
-    <text x="556" y="272" font-size="9.2" font-weight="600" fill="#4338ca">Teams 群聊窗口</text>
+    <text x="556" y="272" font-size="9.0" font-weight="600" fill="#4338ca">Team chat window</text>
   </g>
   <g data-flow="search team">
     <line x1="895" y1="238" x2="895" y2="300" stroke="#0891b2" stroke-width="2.4" marker-end="url(#arrowCyan)"/>
-    <text x="906" y="272" font-size="9.2" font-weight="600" fill="#0e7490">本地 / 团队查询</text>
+    <text x="906" y="272" font-size="9.0" font-weight="600" fill="#0e7490">Local / team query</text>
   </g>
   <g data-flow="ops">
     <path d="M 1245 238 L 1245 260 L 1424 260 L 1424 854 L 1412 854" fill="none" stroke="#64748b" stroke-width="2" stroke-dasharray="5 3" marker-end="url(#arrowGray)"/>
-    <text x="1335" y="254" text-anchor="middle" font-size="9.0" font-weight="600" fill="#475569">配置 / 体检 / 审计</text>
+    <text x="1335" y="254" text-anchor="middle" font-size="8.8" font-weight="600" fill="#475569">Config / Doctor / Audit</text>
   </g>
 
   <!-- Subtle Layer 2 region pills -->
@@ -167,107 +167,107 @@
   <!-- Left Mega-Engine: Unified Write Agentic Digest -->
   <g data-flow="auto team" filter="url(#cardShadow)">
     <rect x="30" y="302" width="690" height="470" rx="14" fill="url(#blueGrad)"/>
-    <text x="375" y="328" text-anchor="middle" font-size="15.5" font-weight="700" fill="#ffffff">统一写侧 Agentic Digest 引擎 (本地与团队共用)</text>
-    <text x="375" y="346" text-anchor="middle" font-size="9.6" fill="#dbeafe" font-family="ui-monospace, Menlo, monospace">run / arun_agent_tool_session · agent_digest.py · team_lifecycle.py · critic.py · work_items.py</text>
+    <text x="375" y="328" text-anchor="middle" font-size="14.8" font-weight="700" fill="#ffffff">Unified Write-Side Agentic Digest Engine (Local &amp; Team)</text>
+    <text x="375" y="346" text-anchor="middle" font-size="9.3" fill="#dbeafe" font-family="ui-monospace, Menlo, monospace">run / arun_agent_tool_session · agent_digest.py · team_lifecycle.py · critic.py · work_items.py</text>
 
     <!-- Sub-block A: Phase A -->
     <rect x="44" y="358" width="662" height="174" rx="10" fill="#ffffff" opacity="0.96"/>
-    <text x="375" y="376" text-anchor="middle" font-size="10.4" font-weight="700" fill="#1d4ed8">Phase A · 统一受约束工具循环 (ToolRegistry + 即错即修硬门禁)</text>
+    <text x="375" y="376" text-anchor="middle" font-size="10.2" font-weight="700" fill="#1d4ed8">Phase A · Bounded Tool Loop (ToolRegistry + Immediate Self-Repair Gates)</text>
 
     <rect x="56" y="386" width="312" height="70" rx="7" fill="#eff6ff" stroke="#93c5fd" stroke-width="1"/>
-    <text x="212" y="403" text-anchor="middle" font-size="9.6" font-weight="700" fill="#1e40af">核心工具 + 宿主按需扩展</text>
-    <text x="212" y="419" text-anchor="middle" font-size="8.6" fill="#334155">共用: list / search / read · 局部替换 edits / create / finish</text>
-    <text x="212" y="434" text-anchor="middle" font-size="8.6" fill="#334155">本地: stage_task_events / stage_trajectory_signals</text>
-    <text x="212" y="449" text-anchor="middle" font-size="8.6" fill="#4338ca">团队: fetch_older_messages / read_attachment</text>
+    <text x="212" y="403" text-anchor="middle" font-size="9.3" font-weight="700" fill="#1e40af">Core Tools + Host Extensions</text>
+    <text x="212" y="419" text-anchor="middle" font-size="8.2" fill="#334155">Shared: list / search / read · patch edits / create / finish</text>
+    <text x="212" y="434" text-anchor="middle" font-size="8.2" fill="#334155">Local: stage_task_events / stage_trajectory_signals</text>
+    <text x="212" y="449" text-anchor="middle" font-size="8.2" fill="#4338ca">Team: fetch_older_messages / read_attachment</text>
 
     <rect x="380" y="386" width="314" height="70" rx="7" fill="#eff6ff" stroke="#93c5fd" stroke-width="1"/>
-    <text x="537" y="403" text-anchor="middle" font-size="9.6" font-weight="700" fill="#1e40af">确定性编辑守卫 &amp; 策略门禁 (guards.py)</text>
-    <text x="537" y="419" text-anchor="middle" font-size="8.6" fill="#334155">Read-Before-Edit + 7 重守卫 (锚点 / 表头 / 防删减)</text>
-    <text x="537" y="434" text-anchor="middle" font-size="8.6" fill="#334155">本地: HOLD 防碎片新建 + cairn Top-2 未读门禁</text>
-    <text x="537" y="449" text-anchor="middle" font-size="8.6" fill="#4338ca">团队: 防 bot 回声 + 原/目标目录 RBAC 双检</text>
+    <text x="537" y="403" text-anchor="middle" font-size="9.3" font-weight="700" fill="#1e40af">Deterministic Edit Guards &amp; Gates (guards.py)</text>
+    <text x="537" y="419" text-anchor="middle" font-size="8.2" fill="#334155">Read-Before-Edit + 7 guards (anchor / header / shrink)</text>
+    <text x="537" y="434" text-anchor="middle" font-size="8.2" fill="#334155">Local: HOLD anti-dup create + cairn Top-2 unread gate</text>
+    <text x="537" y="449" text-anchor="middle" font-size="8.2" fill="#4338ca">Team: anti-bot-echo + source/target RBAC double check</text>
 
     <rect x="56" y="464" width="638" height="56" rx="7" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1"/>
-    <text x="375" y="481" text-anchor="middle" font-size="9.5" font-weight="700" fill="#334155">可配置隐私与生命周期策略 (按宿主开关，无需分叉主循环)</text>
-    <text x="375" y="497" text-anchor="middle" font-size="8.7" fill="#475569">本地: Rule 2 分流 (通用架构/契约 → cairn:  ·  私有部署/凭证/TODO → personal:private/*)</text>
-    <text x="375" y="512" text-anchor="middle" font-size="8.7" fill="#4338ca">团队: 四态目录流转 (confirmed / open/tasks / open/discussions / archive) · 正文 ≤88KB / 总 ≤100KB</text>
+    <text x="375" y="481" text-anchor="middle" font-size="9.2" font-weight="700" fill="#334155">Configurable Privacy &amp; Lifecycle Policies (Host-Switched, Single Main Loop)</text>
+    <text x="375" y="497" text-anchor="middle" font-size="8.4" fill="#475569">Local: Rule 2 routing (shared design/contracts → cairn:  ·  private deploy/creds/TODO → personal:private/*)</text>
+    <text x="375" y="512" text-anchor="middle" font-size="8.4" fill="#4338ca">Team: 4-state lifecycle (confirmed / open/tasks / open/discussions / archive) · body ≤88KB / total ≤100KB</text>
 
     <!-- Sub-block B: Phase B Critic -->
     <rect x="44" y="542" width="662" height="72" rx="10" fill="#fef3c7" stroke="#d97706" stroke-width="1.5"/>
-    <text x="375" y="563" text-anchor="middle" font-size="10.8" font-weight="700" fill="#92400e">Phase B · 统一独立 Fail-Closed Critic (critic.py · CriticPolicy)</text>
-    <text x="375" y="582" text-anchor="middle" font-size="8.9" fill="#78350f">干净上下文隔离复核 (complete_json / acomplete_json) · 异常 / 超时 / 漏审一律拦截</text>
-    <text x="375" y="600" text-anchor="middle" font-size="8.5" font-weight="600" fill="#92400e" font-family="ui-monospace, Menlo, monospace">LOCAL_CAIRN_CRITIC_POLICY (转 personal)  |  TEAM_SHARED_CRITIC_POLICY (校验来源/脱敏，拒写 skip)</text>
+    <text x="375" y="563" text-anchor="middle" font-size="10.4" font-weight="700" fill="#92400e">Phase B · Independent Fail-Closed Critic (critic.py · CriticPolicy)</text>
+    <text x="375" y="582" text-anchor="middle" font-size="8.6" fill="#78350f">Clean-context review (complete_json / acomplete_json) · errors, timeouts, or omitted items fail closed</text>
+    <text x="375" y="600" text-anchor="middle" font-size="8.0" font-weight="600" fill="#92400e" font-family="ui-monospace, Menlo, monospace">LOCAL_CAIRN_CRITIC_POLICY (divert to personal)  |  TEAM_SHARED_CRITIC_POLICY (check source/redact, skip unsafe)</text>
 
     <!-- Sub-block C: Paradigm A & Deterministic Non-KB -->
     <rect x="44" y="624" width="662" height="134" rx="10" fill="#f5f3ff" stroke="#c4b5fd" stroke-width="1.2"/>
-    <text x="375" y="644" text-anchor="middle" font-size="10.3" font-weight="700" fill="#6d28d9">工作项状态机 (work_items.py 范式 A) &amp; 本地零 LLM 确定性编译</text>
+    <text x="375" y="644" text-anchor="middle" font-size="10.0" font-weight="700" fill="#6d28d9">WorkItem State Machine (work_items.py · Paradigm A) &amp; Zero-LLM Local Compilers</text>
 
     <rect x="56" y="654" width="312" height="90" rx="7" fill="#ffffff" opacity="0.96"/>
-    <text x="212" y="673" text-anchor="middle" font-size="9.6" font-weight="700" fill="#6d28d9">共用领域状态机 (范式 A)</text>
-    <text x="212" y="692" text-anchor="middle" font-size="8.7" fill="#334155">• 委派 ≠ 完成 · 强制显式完成证据</text>
-    <text x="212" y="710" text-anchor="middle" font-size="8.7" fill="#334155">• 个人看板 ↔ 团队 4 态 follow-up 双向映射</text>
-    <text x="212" y="728" text-anchor="middle" font-size="8.7" fill="#475569">• 各自保留原生 Markdown 投影格式</text>
+    <text x="212" y="673" text-anchor="middle" font-size="9.3" font-weight="700" fill="#6d28d9">Shared Domain State Machine</text>
+    <text x="212" y="692" text-anchor="middle" font-size="8.3" fill="#334155">• Delegation ≠ done · explicit completion evidence</text>
+    <text x="212" y="710" text-anchor="middle" font-size="8.3" fill="#334155">• Personal board ↔ 4-state follow-up mapping</text>
+    <text x="212" y="728" text-anchor="middle" font-size="8.3" fill="#475569">• Each host keeps its native Markdown projection</text>
 
     <rect x="380" y="654" width="314" height="90" rx="7" fill="#ffffff" opacity="0.96"/>
-    <text x="537" y="673" text-anchor="middle" font-size="9.6" font-weight="700" fill="#6d28d9">本地可选非 KB 通道 (0 额外 LLM)</text>
-    <text x="537" y="692" text-anchor="middle" font-size="8.6" fill="#334155">• task_compiler.py → tasks/active.md &amp; done/</text>
-    <text x="537" y="710" text-anchor="middle" font-size="8.6" fill="#334155">• trajectory_compiler.py → weekly / learning / profile</text>
-    <text x="537" y="728" text-anchor="middle" font-size="8.6" fill="#475569">• 团队侧按需关闭，仅写入共享工作项</text>
+    <text x="537" y="673" text-anchor="middle" font-size="9.3" font-weight="700" fill="#6d28d9">Optional Local Channels (0 Extra LLM)</text>
+    <text x="537" y="692" text-anchor="middle" font-size="8.2" fill="#334155">• task_compiler.py → tasks/active.md &amp; done/</text>
+    <text x="537" y="710" text-anchor="middle" font-size="8.2" fill="#334155">• trajectory_compiler.py → weekly / learning / profile</text>
+    <text x="537" y="728" text-anchor="middle" font-size="8.2" fill="#475569">• Disabled on team host (shared work items only)</text>
   </g>
 
   <!-- Single clean horizontal connector: Write Engine -> Search Engine -->
   <g data-flow="auto team search">
     <line x1="720" y1="420" x2="758" y2="420" stroke="#0891b2" stroke-width="2.5" marker-end="url(#arrowCyan)"/>
-    <text x="739" y="408" text-anchor="middle" font-size="8.4" font-weight="700" fill="#0e7490">写前查重</text>
-    <text x="739" y="436" text-anchor="middle" font-size="8.4" font-weight="700" fill="#0e7490">共用检索</text>
+    <text x="739" y="408" text-anchor="middle" font-size="7.4" font-weight="700" fill="#0e7490">Pre-Write</text>
+    <text x="739" y="436" text-anchor="middle" font-size="7.4" font-weight="700" fill="#0e7490">Search</text>
   </g>
 
   <!-- Right Mega-Engine: Unified Read/Search Engine -->
   <g data-flow="search auto team" filter="url(#cardShadow)">
     <rect x="760" y="302" width="650" height="470" rx="14" fill="url(#cyanGrad)"/>
-    <text x="1085" y="328" text-anchor="middle" font-size="15.5" font-weight="700" fill="#ffffff">统一读侧检索引擎 (kb_search / akb_search · 本地与团队共用)</text>
-    <text x="1085" y="346" text-anchor="middle" font-size="9.5" fill="#cffafe" font-family="ui-monospace, Menlo, monospace">search_engine.py · vault_index.py · PydanticAIAgentRuntime + MarkdownKBStoreAdapter</text>
+    <text x="1085" y="328" text-anchor="middle" font-size="14.8" font-weight="700" fill="#ffffff">Unified Read-Side Search Engine (kb_search / akb_search)</text>
+    <text x="1085" y="346" text-anchor="middle" font-size="9.2" fill="#cffafe" font-family="ui-monospace, Menlo, monospace">search_engine.py · vault_index.py · PydanticAIAgentRuntime + MarkdownKBStoreAdapter</text>
 
     <!-- Sub-block 1: Fast BM25F -->
     <rect x="774" y="358" width="622" height="76" rx="10" fill="#ffffff" opacity="0.96"/>
-    <text x="1085" y="379" text-anchor="middle" font-size="10.4" font-weight="700" fill="#0e7490">① --mode fast · 纯本地 3-Field BM25F (~27ms, 0 LLM)</text>
-    <text x="1085" y="399" text-anchor="middle" font-size="8.9" fill="#334155">meta 2.4× · headings 1.1× · Section Max-P 1.0× · 驼峰/下划线/点号/CJK 双字切词</text>
-    <text x="1085" y="418" text-anchor="middle" font-size="8.8" fill="#475569">1-hop [[wikilink]] 图谱扩展 + 置信度校准 · fast 模式直接返回 hits[] / related[]</text>
+    <text x="1085" y="379" text-anchor="middle" font-size="10.2" font-weight="700" fill="#0e7490">① --mode fast · Local 3-Field BM25F (~27ms, 0 LLM)</text>
+    <text x="1085" y="399" text-anchor="middle" font-size="8.6" fill="#334155">meta 2.4× · headings 1.1× · Section Max-P 1.0× · camelCase / snake / dot / CJK bigram tokens</text>
+    <text x="1085" y="418" text-anchor="middle" font-size="8.5" fill="#475569">1-hop [[wikilink]] graph expansion + confidence calibration · returns hits[] / related[] directly</text>
 
     <!-- Sub-block 2: Phase 1 Unanchored ReAct -->
     <rect x="774" y="446" width="622" height="130" rx="10" fill="#eff6ff" stroke="#93c5fd" stroke-width="1"/>
-    <text x="1085" y="465" text-anchor="middle" font-size="9.8" font-weight="700" fill="#1d4ed8">② Phase 1 · 无锚点有界 ReAct (仅 rerank / answer 进入 · 零 BM25F 锚定偏差)</text>
+    <text x="1085" y="465" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1d4ed8">② Phase 1 · Unanchored Bounded ReAct (rerank / answer only · zero BM25F seed bias)</text>
 
     <rect x="786" y="472" width="292" height="35" rx="6" fill="#ffffff" stroke="#bfdbfe" stroke-width="0.9"/>
-    <text x="932" y="487" text-anchor="middle" font-size="9.1" font-weight="700" fill="#1e40af">list_folder(folders, offset?)</text>
-    <text x="932" y="500" text-anchor="middle" font-size="8.0" fill="#475569">50/页分页 · 自动展开小目录 · 附大小提示</text>
+    <text x="932" y="487" text-anchor="middle" font-size="9.0" font-weight="700" fill="#1e40af">list_folder(folders, offset?)</text>
+    <text x="932" y="500" text-anchor="middle" font-size="7.8" fill="#475569">50/page · auto-expand small dirs · size hints</text>
 
     <rect x="1092" y="472" width="292" height="35" rx="6" fill="#ffffff" stroke="#bfdbfe" stroke-width="0.9"/>
-    <text x="1238" y="487" text-anchor="middle" font-size="9.1" font-weight="700" fill="#1e40af">search_in_kb(query, folder?)</text>
-    <text x="1238" y="500" text-anchor="middle" font-size="8.0" fill="#475569">子目录 BM25F 窄化 / 精确标识符定位 (≤8 次)</text>
+    <text x="1238" y="487" text-anchor="middle" font-size="9.0" font-weight="700" fill="#1e40af">search_in_kb(query, folder?)</text>
+    <text x="1238" y="500" text-anchor="middle" font-size="7.8" fill="#475569">Subfolder BM25F narrowing / exact lookup (≤8)</text>
 
     <rect x="786" y="513" width="292" height="35" rx="6" fill="#ffffff" stroke="#bfdbfe" stroke-width="0.9"/>
-    <text x="932" y="528" text-anchor="middle" font-size="9.1" font-weight="700" fill="#1e40af">read_article(refs, focus?)</text>
-    <text x="932" y="541" text-anchor="middle" font-size="8.0" fill="#475569">表头保真聚焦切片 · already_read 拦截重复读</text>
+    <text x="932" y="528" text-anchor="middle" font-size="9.0" font-weight="700" fill="#1e40af">read_article(refs, focus?)</text>
+    <text x="932" y="541" text-anchor="middle" font-size="7.8" fill="#475569">Header-safe focused slice · dedups already_read</text>
 
     <rect x="1092" y="513" width="292" height="35" rx="6" fill="#ffffff" stroke="#bfdbfe" stroke-width="0.9"/>
-    <text x="1238" y="528" text-anchor="middle" font-size="9.1" font-weight="700" fill="#1e40af">finish(...)</text>
-    <text x="1238" y="541" text-anchor="middle" font-size="8.0" fill="#475569">rerank 免读快结 · answer 必读取证给 citations</text>
+    <text x="1238" y="528" text-anchor="middle" font-size="9.0" font-weight="700" fill="#1e40af">finish(...)</text>
+    <text x="1238" y="541" text-anchor="middle" font-size="7.8" fill="#475569">Fast exit in rerank · grounded citations in answer</text>
 
     <rect x="786" y="553" width="598" height="17" rx="4" fill="#dbeafe"/>
-    <text x="1085" y="564.5" text-anchor="middle" font-size="7.9" font-weight="600" fill="#1e3a8a" font-family="ui-monospace, Menlo, monospace">SearchBudgets: p1≤12 · p2≤6 · turn=60s · deadline=300s · list=50/页(≤600) · search≤8 · read≤10(≤120K)</text>
+    <text x="1085" y="564.5" text-anchor="middle" font-size="7.7" font-weight="600" fill="#1e3a8a" font-family="ui-monospace, Menlo, monospace">SearchBudgets: p1≤12 · p2≤6 · turn=60s · deadline=300s · list=50/pg(≤600) · search≤8 · read≤10(≤120K)</text>
 
     <!-- Sub-block 3: Phase 2 BM25F Delta Fusion -->
     <rect x="774" y="586" width="622" height="74" rx="10" fill="#ecfeff" stroke="#67e8f9" stroke-width="1.1"/>
-    <text x="1085" y="606" text-anchor="middle" font-size="10.1" font-weight="700" fill="#0e7490">③ Phase 2 · 同会话 BM25F 正交增量融合 (KV Cache 62–68%)</text>
-    <text x="1085" y="625" text-anchor="middle" font-size="8.7" fill="#334155">terminate=False 同会话续接 · 注入 Top-16 \ (already_read ∪ p1_matches) 与 [matched sections]</text>
-    <text x="1085" y="644" text-anchor="middle" font-size="8.7" fill="#475569">动态切换 SEARCH_PHASE2_TOOL_REGISTRY (仅 read_article / finish) · 无增量直接 fast_exit</text>
+    <text x="1085" y="606" text-anchor="middle" font-size="9.9" font-weight="700" fill="#0e7490">③ Phase 2 · Same-Session BM25F Delta Fusion (KV Cache 62–68%)</text>
+    <text x="1085" y="625" text-anchor="middle" font-size="8.4" fill="#334155">terminate=False continuation · injects Top-16 \ (already_read ∪ p1_matches) + [matched sections]</text>
+    <text x="1085" y="644" text-anchor="middle" font-size="8.3" fill="#475569">Switches to SEARCH_PHASE2_TOOL_REGISTRY (read_article / finish) · skips if low budget or no delta</text>
 
     <!-- Sub-block 4: Post-Grounding & Adapter -->
     <rect x="774" y="670" width="622" height="88" rx="10" fill="#f0fdf4" stroke="#86efac" stroke-width="1.2"/>
-    <text x="1085" y="692" text-anchor="middle" font-size="10.3" font-weight="700" fill="#15803d">④ 后置 Grounding 守卫 &amp; 失败软降级</text>
-    <text x="1085" y="712" text-anchor="middle" font-size="8.8" fill="#334155">• .md 路径规范化 · answer 强制 citations ⊆ already_read，丢弃幻觉答案并保留有效 P1 命中</text>
-    <text x="1085" y="730" text-anchor="middle" font-size="8.8" fill="#334155">• 异常/超时软降级为 fast 词法结果 · 完整返回 cacheRead / 耗时 / actions telemetry</text>
-    <text x="1085" y="747" text-anchor="middle" font-size="8.6" fill="#4338ca">• 团队通过 MarkdownKBStoreAdapter 保留 open/tasks/*、archive/* 隔离与目录级 RBAC</text>
+    <text x="1085" y="692" text-anchor="middle" font-size="10.1" font-weight="700" fill="#15803d">④ Post-Grounding Guards &amp; Fail-Soft Fallback</text>
+    <text x="1085" y="712" text-anchor="middle" font-size="8.4" fill="#334155">• Canonical .md refs · answer enforces citations ⊆ already_read, drops ungrounded text</text>
+    <text x="1085" y="730" text-anchor="middle" font-size="8.4" fill="#334155">• Phase 1 abort / error falls back to fast BM25F (llm_fallback=True); Phase 2 keeps Phase 1</text>
+    <text x="1085" y="747" text-anchor="middle" font-size="8.3" fill="#4338ca">• Team MarkdownKBStoreAdapter preserves open/tasks/*, archive/* scoping &amp; folder RBAC</text>
   </g>
 
   <!-- Vertical arrows Layer 2 -> Layer 3 -->
@@ -280,19 +280,19 @@
     <text x="720" y="826" text-anchor="middle" font-size="11.6" font-weight="700" fill="#ffffff" letter-spacing="0.06em">LAYER 3 · UNIFIED RUNTIME, STORAGE &amp; OPS INFRASTRUCTURE (31 .py · stdlib-only)</text>
 
     <rect x="44" y="836" width="440" height="56" rx="7" fill="#ffffff" opacity="0.96"/>
-    <text x="264" y="855" text-anchor="middle" font-size="9.6" font-weight="700" fill="#334155">全原生 AgentRuntime (agent_runtime.py · llm.py)</text>
-    <text x="264" y="871" text-anchor="middle" font-size="8.3" fill="#475569">pi / openai / claude / codex + 宿主 PydanticAIAgentRuntime</text>
-    <text x="264" y="885" text-anchor="middle" font-size="8.2" fill="#64748b">OpenAI stdlib async · 429/5xx 重试 · 多模态 · AF_UNIX/TCP HMAC</text>
+    <text x="264" y="855" text-anchor="middle" font-size="9.3" font-weight="700" fill="#334155">Native AgentRuntime (agent_runtime.py · llm.py)</text>
+    <text x="264" y="871" text-anchor="middle" font-size="8.1" fill="#475569">pi / openai / claude / codex + host PydanticAIAgentRuntime</text>
+    <text x="264" y="885" text-anchor="middle" font-size="7.9" fill="#64748b">OpenAI stdlib async · 429/5xx retry · multimodal · AF_UNIX / TCP HMAC</text>
 
     <rect x="500" y="836" width="440" height="56" rx="7" fill="#ffffff" opacity="0.96"/>
-    <text x="720" y="855" text-anchor="middle" font-size="9.5" font-weight="700" fill="#334155">统一存储 &amp; 权限门禁 (kb_store.py · vault_index.py · config.py)</text>
-    <text x="720" y="871" text-anchor="middle" font-size="8.3" fill="#475569">KBStore 协议: 本地 SHA-256 原子写 / 团队 MarkdownKB 事务恢复</text>
-    <text x="720" y="885" text-anchor="middle" font-size="8.2" fill="#64748b">目录级 RBAC (AccessPolicy) · 拒绝 symlink · 跨平台文件锁</text>
+    <text x="720" y="855" text-anchor="middle" font-size="9.1" font-weight="700" fill="#334155">Storage &amp; Access Control (kb_store · vault_index · config)</text>
+    <text x="720" y="871" text-anchor="middle" font-size="8.0" fill="#475569">KBStore protocol: local SHA-256 atomic write / team TX recovery</text>
+    <text x="720" y="885" text-anchor="middle" font-size="7.9" fill="#64748b">Folder RBAC (AccessPolicy) · symlink guard · cross-platform locks</text>
 
     <rect x="956" y="836" width="440" height="56" rx="7" fill="#ffffff" opacity="0.96"/>
-    <text x="1176" y="855" text-anchor="middle" font-size="9.2" font-weight="700" fill="#334155">状态、审计 &amp; 运维 CLI (store · audit · maintenance · cli · ux)</text>
-    <text x="1176" y="871" text-anchor="middle" font-size="8.3" fill="#475569">独立 ~/.kb-digest/ · 月轮转 WAL SQLite 审计 (--since / --diff)</text>
-    <text x="1176" y="885" text-anchor="middle" font-size="8.2" fill="#64748b">5 阶段路由 (默认 medium) · 2 核心技能 · 箭头键 TUI</text>
+    <text x="1176" y="855" text-anchor="middle" font-size="9.0" font-weight="700" fill="#334155">State, Audit &amp; Ops CLI (store · audit · maintenance · cli · ux)</text>
+    <text x="1176" y="871" text-anchor="middle" font-size="8.0" fill="#475569">Isolated ~/.kb-digest/ · monthly WAL SQLite audit (--since / --diff)</text>
+    <text x="1176" y="885" text-anchor="middle" font-size="7.9" fill="#64748b">5-stage routing (default medium) · 2 core skills · arrow-key TUI</text>
   </g>
 
   <!-- Vertical arrows Layer 3 -> Layer 4 -->
@@ -303,61 +303,61 @@
   <!-- ==================== LAYER 4: PERSISTENCE & OUTPUTS ==================== -->
   <g data-flow="auto team" filter="url(#cardShadow)">
     <rect x="30" y="936" width="446" height="104" rx="14" fill="url(#greenGrad)"/>
-    <text x="253" y="960" text-anchor="middle" font-size="13.8" font-weight="700" fill="#ffffff">共享团队知识库</text>
-    <text x="253" y="976" text-anchor="middle" font-size="9.1" fill="#ccfbf1" font-family="ui-monospace, Menlo, monospace">cairn/ &amp; Team Gateway Store</text>
+    <text x="253" y="960" text-anchor="middle" font-size="13.5" font-weight="700" fill="#ffffff">Shared Team KB</text>
+    <text x="253" y="976" text-anchor="middle" font-size="9.0" fill="#ccfbf1" font-family="ui-monospace, Menlo, monospace">cairn/ &amp; Team Gateway Store</text>
     <rect x="44" y="985" width="418" height="44" rx="7" fill="#ffffff" opacity="0.95"/>
-    <text x="253" y="1003" text-anchor="middle" font-size="9.0" font-weight="700" fill="#0f766e">本地 cairn/: projects/ · patterns/ · contacts/ · tooling/</text>
-    <text x="253" y="1019" text-anchor="middle" font-size="8.6" fill="#475569">团队四态: confirmed/ · open/tasks/ · open/discussions/ · archive/</text>
+    <text x="253" y="1003" text-anchor="middle" font-size="8.6" font-weight="700" fill="#0f766e">Local cairn/: projects/ · patterns/ · contacts/ · tooling/</text>
+    <text x="253" y="1019" text-anchor="middle" font-size="8.2" fill="#475569">Team 4-state: confirmed/ · open/tasks/ · open/discussions/ · archive/</text>
   </g>
 
   <g data-flow="auto ops" filter="url(#cardShadow)">
     <rect x="496" y="936" width="446" height="104" rx="14" fill="url(#greenGrad)"/>
-    <text x="719" y="960" text-anchor="middle" font-size="13.8" font-weight="700" fill="#ffffff">个人知识库 &amp; 成长体系</text>
-    <text x="719" y="976" text-anchor="middle" font-size="9.1" fill="#ccfbf1" font-family="ui-monospace, Menlo, monospace">personal/ · growth-summary (按需推导)</text>
+    <text x="719" y="960" text-anchor="middle" font-size="13.5" font-weight="700" fill="#ffffff">Personal KB &amp; Growth</text>
+    <text x="719" y="976" text-anchor="middle" font-size="9.0" fill="#ccfbf1" font-family="ui-monospace, Menlo, monospace">personal/ · growth-summary (on demand)</text>
     <rect x="510" y="985" width="418" height="44" rx="7" fill="#ffffff" opacity="0.95"/>
-    <text x="719" y="1003" text-anchor="middle" font-size="9.0" font-weight="700" fill="#0f766e">private/ · security/ · tasks/active.md &amp; done/</text>
-    <text x="719" y="1019" text-anchor="middle" font-size="8.6" fill="#475569">weekly/YYYY-MM.md · learning/ · profile/ → 按需生成阶段成长报告</text>
+    <text x="719" y="1003" text-anchor="middle" font-size="8.6" font-weight="700" fill="#0f766e">private/ · security/ · tasks/active.md &amp; done/</text>
+    <text x="719" y="1019" text-anchor="middle" font-size="8.2" fill="#475569">weekly/YYYY-MM.md · learning/ · profile/ → growth summary</text>
   </g>
 
   <g data-flow="auto team search ops" filter="url(#cardShadow)">
     <rect x="962" y="936" width="448" height="104" rx="14" fill="url(#greenGrad)"/>
-    <text x="1186" y="960" text-anchor="middle" font-size="13.8" font-weight="700" fill="#ffffff">状态、审计账本 &amp; 检索响应</text>
-    <text x="1186" y="976" text-anchor="middle" font-size="9.1" fill="#ccfbf1" font-family="ui-monospace, Menlo, monospace">~/.kb-digest/ · ~/.local/bin/kb-digest</text>
+    <text x="1186" y="960" text-anchor="middle" font-size="13.5" font-weight="700" fill="#ffffff">State, Audit &amp; Search Output</text>
+    <text x="1186" y="976" text-anchor="middle" font-size="9.0" fill="#ccfbf1" font-family="ui-monospace, Menlo, monospace">~/.kb-digest/ · ~/.local/bin/kb-digest</text>
     <rect x="976" y="985" width="420" height="44" rx="7" fill="#ffffff" opacity="0.95"/>
-    <text x="1186" y="1003" text-anchor="middle" font-size="8.9" font-weight="700" fill="#0f766e">kb-config.json · config.json · state.sqlite3 · audit/*.sqlite3</text>
-    <text x="1186" y="1019" text-anchor="middle" font-size="8.6" fill="#475569">检索 JSON: hits[] · related[] · answer · citations[] · telemetry</text>
+    <text x="1186" y="1003" text-anchor="middle" font-size="8.5" font-weight="700" fill="#0f766e">kb-config.json · config.json · state.sqlite3 · audit/*.sqlite3</text>
+    <text x="1186" y="1019" text-anchor="middle" font-size="8.2" fill="#475569">Search JSON: hits[] · related[] · answer · citations[] · telemetry</text>
   </g>
 
   <!-- ==================== FOOTER LEGEND ==================== -->
   <g data-flow="all" filter="url(#softShadow)">
     <rect x="30" y="1062" width="1380" height="72" rx="8" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.2" stroke-dasharray="4 3"/>
-    <text x="48" y="1086" font-size="9.6" font-weight="700" fill="#0f172a">图例:</text>
-    <rect x="86" y="1077" width="12" height="12" rx="3" fill="#1f2937"/>
-    <text x="103" y="1086.5" font-size="9.1" fill="#334155">入口与适配</text>
-    <rect x="176" y="1077" width="12" height="12" rx="3" fill="#2563eb"/>
-    <text x="193" y="1086.5" font-size="9.1" fill="#334155">统一写侧引擎</text>
-    <rect x="278" y="1077" width="12" height="12" rx="3" fill="#0891b2"/>
-    <text x="295" y="1086.5" font-size="9.1" fill="#334155">统一读侧检索引擎</text>
-    <rect x="404" y="1077" width="12" height="12" rx="3" fill="#fef3c7" stroke="#d97706" stroke-width="1"/>
-    <text x="421" y="1086.5" font-size="9.1" fill="#334155">Fail-Closed Critic</text>
-    <rect x="528" y="1077" width="12" height="12" rx="3" fill="#f5f3ff" stroke="#c4b5fd" stroke-width="1"/>
-    <text x="545" y="1086.5" font-size="9.1" fill="#334155">范式 A 工作项 &amp; 确定性编译</text>
-    <rect x="700" y="1077" width="12" height="12" rx="3" fill="#64748b"/>
-    <text x="717" y="1086.5" font-size="9.1" fill="#334155">共享底座</text>
-    <rect x="774" y="1077" width="12" height="12" rx="3" fill="#059669"/>
-    <text x="791" y="1086.5" font-size="9.1" fill="#334155">持久化输出</text>
-    <line x1="864" y1="1083" x2="894" y2="1083" stroke="#0891b2" stroke-width="2.4"/>
-    <text x="901" y="1086.5" font-size="9.1" fill="#334155">主数据流 / 跨引擎复用</text>
-    <line x1="1028" y1="1083" x2="1058" y2="1083" stroke="#64748b" stroke-width="2" stroke-dasharray="5 3"/>
-    <text x="1065" y="1086.5" font-size="9.1" fill="#334155">配置 / 体检 / 审计</text>
-    <text x="1392" y="1086.5" text-anchor="end" font-size="9.1" font-weight="600" fill="#475569">kb-digest-core v0.2 · 2026-12-30</text>
+    <text x="48" y="1086" font-size="9.2" font-weight="700" fill="#0f172a">Legend:</text>
+    <rect x="94" y="1077" width="12" height="12" rx="3" fill="#1f2937"/>
+    <text x="111" y="1086.5" font-size="8.6" fill="#334155">Entry / Adapter</text>
+    <rect x="196" y="1077" width="12" height="12" rx="3" fill="#2563eb"/>
+    <text x="213" y="1086.5" font-size="8.6" fill="#334155">Write Engine</text>
+    <rect x="286" y="1077" width="12" height="12" rx="3" fill="#0891b2"/>
+    <text x="303" y="1086.5" font-size="8.6" fill="#334155">Search Engine</text>
+    <rect x="382" y="1077" width="12" height="12" rx="3" fill="#fef3c7" stroke="#d97706" stroke-width="1"/>
+    <text x="399" y="1086.5" font-size="8.6" fill="#334155">Fail-Closed Critic</text>
+    <rect x="508" y="1077" width="12" height="12" rx="3" fill="#f5f3ff" stroke="#c4b5fd" stroke-width="1"/>
+    <text x="525" y="1086.5" font-size="8.6" fill="#334155">WorkItems / Zero-LLM</text>
+    <rect x="646" y="1077" width="12" height="12" rx="3" fill="#64748b"/>
+    <text x="663" y="1086.5" font-size="8.6" fill="#334155">Shared Infra</text>
+    <rect x="734" y="1077" width="12" height="12" rx="3" fill="#059669"/>
+    <text x="751" y="1086.5" font-size="8.6" fill="#334155">Storage</text>
+    <line x1="802" y1="1083" x2="832" y2="1083" stroke="#0891b2" stroke-width="2.4"/>
+    <text x="839" y="1086.5" font-size="8.6" fill="#334155">Data / Reuse Flow</text>
+    <line x1="940" y1="1083" x2="970" y2="1083" stroke="#64748b" stroke-width="2" stroke-dasharray="5 3"/>
+    <text x="977" y="1086.5" font-size="8.6" fill="#334155">Config / Doctor / Audit</text>
+    <text x="1392" y="1086.5" text-anchor="end" font-size="8.9" font-weight="600" fill="#475569">kb-digest-core v0.2.1 · 2026-12-30</text>
 
-    <text x="48" y="1113" font-size="8.8" fill="#475569">实测基线:</text>
-    <text x="104" y="1113" font-size="8.8" font-weight="700" fill="#0f766e">写侧 47 会话 (Agent vs 旧工作流): UPDATE 63.8% → 78.7% (+14.9pp) · 写入 116→57 (-51%) · 37.3s (4.05×)</text>
-    <text x="646" y="1113" font-size="8.8" fill="#64748b">|</text>
-    <text x="658" y="1113" font-size="8.8" font-weight="700" fill="#0f766e">读侧 492 篇: S1 100% (15/15) · S2 FP 0/8 · S3 100% (12/12) · S4b P50 5.45s</text>
-    <text x="1088" y="1113" font-size="8.8" fill="#64748b">|</text>
-    <text x="1100" y="1113" font-size="8.8" font-weight="700" fill="#0f766e">团队网关全量: 1081 passed, 0 failed</text>
-    <text x="1392" y="1113" text-anchor="end" font-size="8.6" fill="#64748b">零外部依赖</text>
+    <text x="48" y="1113" font-size="8.5" fill="#475569">Benchmarks:</text>
+    <text x="116" y="1113" font-size="8.4" font-weight="700" fill="#0f766e">Write (47 sessions vs legacy): UPDATE 63.8% → 78.7% (+14.9pp) · writes 116→57 (-51%) · 37.3s (4.05×)</text>
+    <text x="646" y="1113" font-size="8.4" fill="#64748b">|</text>
+    <text x="658" y="1113" font-size="8.4" font-weight="700" fill="#0f766e">Search (492 docs): Hit@1 100% (15/15) · FP 0/8 · Grounding 100% (12/12) · P50 5.45s</text>
+    <text x="1096" y="1113" font-size="8.4" fill="#64748b">|</text>
+    <text x="1108" y="1113" font-size="8.4" font-weight="700" fill="#0f766e">Team Gateway: 1064+ passed</text>
+    <text x="1392" y="1113" text-anchor="end" font-size="8.3" fill="#64748b">Zero Ext Deps</text>
   </g>
 </svg>

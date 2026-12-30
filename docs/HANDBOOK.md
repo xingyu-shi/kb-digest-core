@@ -22,9 +22,9 @@ updated: 2026-12-30
 
 ### 1.1 单核双宿主架构
 
-核心逻辑全部收口在 `kb_digest_core/` 内，宿主层仅负责适配消息源、LLM 驱动与调度入口。静态全景见 [architecture.svg](architecture.svg)，离线交互版（点击触发卡片高亮数据流）见 [architecture.html](architecture.html)。
+核心逻辑全部收口在 `kb_digest_core/` 内，宿主层仅负责适配消息源、LLM 驱动与调度入口。静态全景见 [architecture.zh-CN.svg](architecture.zh-CN.svg)（[English](architecture.svg)），离线交互版（点击触发卡片高亮数据流）见 [architecture.zh-CN.html](architecture.zh-CN.html)（[English](architecture.html)）。
 
-![kb-digest-core 统一架构与全触发点实现全景图](architecture.svg)
+![kb-digest-core 统一架构与全触发点实现全景图](architecture.zh-CN.svg)
 
 ```mermaid
 flowchart LR

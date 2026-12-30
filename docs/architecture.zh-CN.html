@@ -1,0 +1,634 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>kb-digest-core 统一分层架构交互图</title>
+  <style>
+    :root {
+      --bg: #f4f6f9;
+      --card: #ffffff;
+      --border: #d8dee6;
+      --fg: #0f172a;
+      --muted: #526071;
+      --primary: #0f172a;
+      --primary-fg: #ffffff;
+      --secondary: #eef2f6;
+      --code-bg: #f8fafc;
+      --code-fg: #1e293b;
+      --success: #047857;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #0f172a;
+        --card: #1e293b;
+        --border: #334155;
+        --fg: #f1f5f9;
+        --muted: #94a3b8;
+        --primary: #38bdf8;
+        --primary-fg: #0f172a;
+        --secondary: #0f172a;
+        --code-bg: #0b1220;
+        --code-fg: #e2e8f0;
+        --success: #34d399;
+      }
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 20px;
+      background: var(--bg);
+      color: var(--fg);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", Roboto, sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+    .wrap { max-width: 1480px; margin: 0 auto; display: flex; flex-direction: column; gap: 16px; }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+    }
+    .top-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+    h1 { margin: 0; font-size: 18px; font-weight: 700; color: var(--fg); }
+    .sub { margin: 4px 0 0; font-size: 12px; color: var(--muted); }
+    .zoom-group, .filter-bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .filter-bar { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border); }
+    .btn {
+      appearance: none;
+      cursor: pointer;
+      padding: 6px 12px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: transparent;
+      color: var(--fg);
+      font-size: 12px;
+      font-weight: 600;
+      transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+    }
+    .btn:hover { background: var(--secondary); }
+    .btn.is-active {
+      background: var(--primary);
+      color: var(--primary-fg);
+      border-color: var(--primary);
+    }
+    .svg-card { padding: 12px; overflow-x: auto; }
+    #archSvg { display: block; height: auto; border-radius: 8px; }
+    #archSvg.fit { width: 100%; }
+    svg [data-flow] { transition: opacity 0.22s ease; }
+    svg.filtering [data-flow].dimmed { opacity: 0.16; }
+    svg.filtering [data-flow].active { opacity: 1; }
+    .panel-head {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+      gap: 8px; padding-bottom: 10px; border-bottom: 1px solid var(--border);
+    }
+    .panel-title-wrap { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    .panel-title { margin: 0; font-size: 16px; font-weight: 700; color: var(--fg); }
+    .badge {
+      padding: 2px 8px; border-radius: 6px; font-size: 11px; font-weight: 600;
+      background: var(--secondary); color: var(--fg); border: 1px solid var(--border);
+    }
+    .metrics { font-size: 12px; font-weight: 600; color: var(--success); }
+    .cmd-box {
+      margin-top: 12px; padding: 8px 12px; border-radius: 8px;
+      background: var(--code-bg); border: 1px solid var(--border); color: var(--code-fg);
+      font-family: ui-monospace, Menlo, monospace; font-size: 12px; overflow-x: auto; white-space: nowrap;
+    }
+    .cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; margin-top: 12px; }
+    .col-label { font-size: 11px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 6px; }
+    .step-list, .guard-list { margin: 0; padding-left: 18px; font-size: 12.5px; line-height: 1.6; }
+    .step-list { color: var(--fg); }
+    .guard-list { color: var(--muted); }
+    .step-list li + li, .guard-list li + li { margin-top: 4px; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="card">
+      <div class="top-row">
+        <div>
+          <h1>kb-digest-core 统一分层架构交互图</h1>
+          <p class="sub">完全离线单文件 HTML（零外部 CDN，需用浏览器本地打开交互）· 点击上方按钮或图中 Layer 1 入口卡片，高亮对应数据流并查看详情。</p>
+        </div>
+        <div class="zoom-group">
+          <button id="zoomFit" type="button" class="btn is-active">适应宽度</button>
+          <button id="zoomFull" type="button" class="btn">100% 原尺寸</button>
+        </div>
+      </div>
+      <div id="filterBar" class="filter-bar">
+        <button data-trigger="all" type="button" class="btn trigger-btn is-active">全部总览</button>
+        <button data-trigger="auto" type="button" class="btn trigger-btn">① 本地自动 / 手动 Digest</button>
+        <button data-trigger="team" type="button" class="btn trigger-btn">② 团队群聊网关 Digest</button>
+        <button data-trigger="search" type="button" class="btn trigger-btn">③ 统一检索 &amp; 聚焦读取</button>
+        <button data-trigger="ops" type="button" class="btn trigger-btn">④ 安装向导 &amp; 运维观测</button>
+      </div>
+    </div>
+
+    <div class="card svg-card">
+      <svg id="archSvg" class="fit" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 1160"
+           font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', Roboto, sans-serif">
+        <defs>
+          <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#fafbfc"/>
+            <stop offset="100%" stop-color="#eef1f5"/>
+          </linearGradient>
+          <linearGradient id="darkGrad" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stop-color="#1f2937"/>
+            <stop offset="100%" stop-color="#111827"/>
+          </linearGradient>
+          <linearGradient id="cyanGrad" x1="0" y1="0" x2="1" y2="0">
+            <stop offset="0%" stop-color="#0ea5e9"/>
+            <stop offset="100%" stop-color="#0891b2"/>
+          </linearGradient>
+          <linearGradient id="blueGrad" x1="0" y1="0" x2="1" y2="0">
+            <stop offset="0%" stop-color="#3b82f6"/>
+            <stop offset="100%" stop-color="#2563eb"/>
+          </linearGradient>
+          <linearGradient id="indigoGrad" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stop-color="#6366f1"/>
+            <stop offset="100%" stop-color="#4f46e5"/>
+          </linearGradient>
+          <linearGradient id="purpleGrad" x1="0" y1="0" x2="1" y2="0">
+            <stop offset="0%" stop-color="#a855f7"/>
+            <stop offset="100%" stop-color="#7c3aed"/>
+          </linearGradient>
+          <linearGradient id="greenGrad" x1="0" y1="0" x2="1" y2="0">
+            <stop offset="0%" stop-color="#0d9488"/>
+            <stop offset="100%" stop-color="#059669"/>
+          </linearGradient>
+          <linearGradient id="policyGrad" x1="0" y1="0" x2="1" y2="0">
+            <stop offset="0%" stop-color="#16a34a"/>
+            <stop offset="100%" stop-color="#15803d"/>
+          </linearGradient>
+          <linearGradient id="amberGrad" x1="0" y1="0" x2="1" y2="0">
+            <stop offset="0%" stop-color="#f59e0b"/>
+            <stop offset="100%" stop-color="#d97706"/>
+          </linearGradient>
+          <linearGradient id="slateGrad" x1="0" y1="0" x2="1" y2="0">
+            <stop offset="0%" stop-color="#64748b"/>
+            <stop offset="100%" stop-color="#475569"/>
+          </linearGradient>
+          <filter id="cardShadow" x="-10%" y="-10%" width="120%" height="130%">
+            <feGaussianBlur in="SourceAlpha" stdDeviation="3"/>
+            <feOffset dx="0" dy="2"/>
+            <feComponentTransfer>
+              <feFuncA type="linear" slope="0.18"/>
+            </feComponentTransfer>
+            <feMerge>
+              <feMergeNode/>
+              <feMergeNode in="SourceGraphic"/>
+            </feMerge>
+          </filter>
+          <filter id="softShadow" x="-10%" y="-10%" width="120%" height="130%">
+            <feGaussianBlur in="SourceAlpha" stdDeviation="2"/>
+            <feOffset dx="0" dy="1"/>
+            <feComponentTransfer>
+              <feFuncA type="linear" slope="0.12"/>
+            </feComponentTransfer>
+            <feMerge>
+              <feMergeNode/>
+              <feMergeNode in="SourceGraphic"/>
+            </feMerge>
+          </filter>
+          <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+            <path d="M 0 0 L 10 5 L 0 10 z" fill="#475569"/>
+          </marker>
+          <marker id="arrowCyan" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+            <path d="M 0 0 L 10 5 L 0 10 z" fill="#0891b2"/>
+          </marker>
+          <marker id="arrowBlue" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+            <path d="M 0 0 L 10 5 L 0 10 z" fill="#2563eb"/>
+          </marker>
+          <marker id="arrowIndigo" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+            <path d="M 0 0 L 10 5 L 0 10 z" fill="#4f46e5"/>
+          </marker>
+          <marker id="arrowGreen" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+            <path d="M 0 0 L 10 5 L 0 10 z" fill="#059669"/>
+          </marker>
+          <marker id="arrowGray" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+            <path d="M 0 0 L 10 5 L 0 10 z" fill="#64748b"/>
+          </marker>
+        </defs>
+
+        <rect width="1440" height="1160" fill="url(#bg)"/>
+
+        <g data-flow="all">
+          <text x="720" y="38" text-anchor="middle" font-size="25" font-weight="700" fill="#0f172a">kb-digest-core 统一分层架构图</text>
+          <text x="720" y="62" text-anchor="middle" font-size="12.5" fill="#64748b">单核双宿主 · Python ≥3.11 零依赖 · 跨平台 (macOS/Linux/Win) · 本地与团队共用同一写/读/评审引擎</text>
+        </g>
+
+        <text x="720" y="90" text-anchor="middle" font-size="10.5" font-weight="700" fill="#64748b" letter-spacing="0.09em">LAYER 1 · ENTRY POINTS &amp; HOST ADAPTERS (入口与差异化适配层)</text>
+
+        <g data-flow="auto" filter="url(#cardShadow)" style="cursor:pointer" data-select="auto">
+          <rect x="30" y="102" width="330" height="136" rx="12" fill="url(#darkGrad)"/>
+          <rect x="46" y="114" width="54" height="19" rx="4" fill="#0ea5e9"/>
+          <text x="73" y="127" text-anchor="middle" font-size="9.5" font-weight="700" fill="#ffffff">LOCAL</text>
+          <text x="110" y="128.5" font-size="13.5" font-weight="700" fill="#ffffff">① 本地自动 / 手动 Digest</text>
+          <text x="46" y="150" font-size="9.2" fill="#7dd3fc" font-family="ui-monospace, Menlo, monospace">LaunchAgent / schtasks / cron · /kb-digest</text>
+          <text x="46" y="172" font-size="9.6" fill="#e2e8f0">• 4 源: Pi / Codex / Claude / Antigravity</text>
+          <text x="46" y="192" font-size="9.6" fill="#e2e8f0">• SHA-256 增量窗口 (38KB) + 宽容脱敏</text>
+          <text x="46" y="212" font-size="9.6" fill="#5eead4">• 双触发 (idle≥1h / max≥5h) · manual 不推游标</text>
+        </g>
+
+        <g data-flow="team" filter="url(#cardShadow)" style="cursor:pointer" data-select="team">
+          <rect x="380" y="102" width="330" height="136" rx="12" fill="url(#darkGrad)"/>
+          <rect x="396" y="114" width="50" height="19" rx="4" fill="#6366f1"/>
+          <text x="421" y="127" text-anchor="middle" font-size="9.5" font-weight="700" fill="#ffffff">TEAM</text>
+          <text x="456" y="128.5" font-size="13.5" font-weight="700" fill="#ffffff">② 团队群聊网关 Digest</text>
+          <text x="396" y="150" font-size="9.2" fill="#c7d2fe" font-family="ui-monospace, Menlo, monospace">Team Gateway · 定时群聊 / /kb-digest</text>
+          <text x="396" y="172" font-size="9.6" fill="#e2e8f0">• Teams 群聊窗口 + 严格脱敏 (strict=True)</text>
+          <text x="396" y="192" font-size="9.6" fill="#e2e8f0">• 按需挂载 fetch_older / read_attachment</text>
+          <text x="396" y="212" font-size="9.6" fill="#5eead4">• 附件切片证据 + 防 bot 回声循环校验</text>
+        </g>
+
+        <g data-flow="search" filter="url(#cardShadow)" style="cursor:pointer" data-select="search">
+          <rect x="730" y="102" width="330" height="136" rx="12" fill="url(#darkGrad)"/>
+          <rect x="746" y="114" width="60" height="19" rx="4" fill="#0d9488"/>
+          <text x="776" y="127" text-anchor="middle" font-size="9.5" font-weight="700" fill="#ffffff">SEARCH</text>
+          <text x="816" y="128.5" font-size="13.5" font-weight="700" fill="#ffffff">③ 统一检索 &amp; 聚焦读取</text>
+          <text x="746" y="150" font-size="9.2" fill="#5eead4" font-family="ui-monospace, Menlo, monospace">kb-digest search · team_kb_lookup(search)</text>
+          <text x="746" y="172" font-size="9.6" fill="#e2e8f0">• 本地 /kb (fast | rerank | answer)</text>
+          <text x="746" y="192" font-size="9.6" fill="#e2e8f0">• 团队前台语义检索 &amp; 写前查重共用引擎</text>
+          <text x="746" y="212" font-size="9.6" fill="#7dd3fc">• read --focus 表格表头保真聚焦切片</text>
+        </g>
+
+        <g data-flow="ops" filter="url(#cardShadow)" style="cursor:pointer" data-select="ops">
+          <rect x="1080" y="102" width="330" height="136" rx="12" fill="url(#darkGrad)"/>
+          <rect x="1096" y="114" width="46" height="19" rx="4" fill="#f59e0b"/>
+          <text x="1119" y="127" text-anchor="middle" font-size="9.5" font-weight="700" fill="#ffffff">OPS</text>
+          <text x="1152" y="128.5" font-size="13.5" font-weight="700" fill="#ffffff">④ 安装向导 &amp; 运维观测</text>
+          <text x="1096" y="150" font-size="9.2" fill="#fde68a" font-family="ui-monospace, Menlo, monospace">kb-digest setup / doctor / sync / tidy</text>
+          <text x="1096" y="172" font-size="9.6" fill="#e2e8f0">• 6 步向导 (自动 v1→v2) · 按需 sync / tidy</text>
+          <text x="1096" y="192" font-size="9.6" fill="#e2e8f0">• 13 项体检 · 按阶段 config set thinking</text>
+          <text x="1096" y="212" font-size="9.6" fill="#fde68a">• enable/disable · status · audit · retry</text>
+        </g>
+
+        <g data-flow="auto">
+          <line x1="195" y1="238" x2="195" y2="300" stroke="#2563eb" stroke-width="2.4" marker-end="url(#arrowBlue)"/>
+          <text x="206" y="272" font-size="9.2" font-weight="600" fill="#1d4ed8">本地会话窗口</text>
+        </g>
+        <g data-flow="team">
+          <line x1="545" y1="238" x2="545" y2="300" stroke="#4f46e5" stroke-width="2.4" marker-end="url(#arrowIndigo)"/>
+          <text x="556" y="272" font-size="9.2" font-weight="600" fill="#4338ca">Teams 群聊窗口</text>
+        </g>
+        <g data-flow="search team">
+          <line x1="895" y1="238" x2="895" y2="300" stroke="#0891b2" stroke-width="2.4" marker-end="url(#arrowCyan)"/>
+          <text x="906" y="272" font-size="9.2" font-weight="600" fill="#0e7490">本地 / 团队查询</text>
+        </g>
+        <g data-flow="ops">
+          <path d="M 1245 238 L 1245 260 L 1424 260 L 1424 854 L 1412 854" fill="none" stroke="#64748b" stroke-width="2" stroke-dasharray="5 3" marker-end="url(#arrowGray)"/>
+          <text x="1335" y="254" text-anchor="middle" font-size="9.0" font-weight="600" fill="#475569">配置 / 体检 / 审计</text>
+        </g>
+
+        <rect x="295" y="275" width="160" height="17" rx="4" fill="#eef1f5"/>
+        <text x="375" y="287" text-anchor="middle" font-size="9.0" font-weight="700" fill="#475569" letter-spacing="0.06em">UNIFIED WRITE ENGINE</text>
+        <rect x="1025" y="275" width="176" height="17" rx="4" fill="#eef1f5"/>
+        <text x="1113" y="287" text-anchor="middle" font-size="9.0" font-weight="700" fill="#475569" letter-spacing="0.06em">UNIFIED SEARCH ENGINE</text>
+
+        <g data-flow="auto team" filter="url(#cardShadow)">
+          <rect x="30" y="302" width="690" height="470" rx="14" fill="url(#blueGrad)"/>
+          <text x="375" y="328" text-anchor="middle" font-size="15.5" font-weight="700" fill="#ffffff">统一写侧 Agentic Digest 引擎 (本地与团队共用)</text>
+          <text x="375" y="346" text-anchor="middle" font-size="9.6" fill="#dbeafe" font-family="ui-monospace, Menlo, monospace">run / arun_agent_tool_session · agent_digest.py · team_lifecycle.py · critic.py · work_items.py</text>
+
+          <rect x="44" y="358" width="662" height="174" rx="10" fill="#ffffff" opacity="0.96"/>
+          <text x="375" y="376" text-anchor="middle" font-size="10.4" font-weight="700" fill="#1d4ed8">Phase A · 统一受约束工具循环 (ToolRegistry + 即错即修硬门禁)</text>
+
+          <rect x="56" y="386" width="312" height="70" rx="7" fill="#eff6ff" stroke="#93c5fd" stroke-width="1"/>
+          <text x="212" y="403" text-anchor="middle" font-size="9.6" font-weight="700" fill="#1e40af">核心工具 + 宿主按需扩展</text>
+          <text x="212" y="419" text-anchor="middle" font-size="8.6" fill="#334155">共用: list / search / read · 局部替换 edits / create / finish</text>
+          <text x="212" y="434" text-anchor="middle" font-size="8.6" fill="#334155">本地: stage_task_events / stage_trajectory_signals</text>
+          <text x="212" y="449" text-anchor="middle" font-size="8.6" fill="#4338ca">团队: fetch_older_messages / read_attachment</text>
+
+          <rect x="380" y="386" width="314" height="70" rx="7" fill="#eff6ff" stroke="#93c5fd" stroke-width="1"/>
+          <text x="537" y="403" text-anchor="middle" font-size="9.6" font-weight="700" fill="#1e40af">确定性编辑守卫 &amp; 策略门禁 (guards.py)</text>
+          <text x="537" y="419" text-anchor="middle" font-size="8.6" fill="#334155">Read-Before-Edit + 7 重守卫 (锚点 / 表头 / 防删减)</text>
+          <text x="537" y="434" text-anchor="middle" font-size="8.6" fill="#334155">本地: HOLD 防碎片新建 + cairn Top-2 未读门禁</text>
+          <text x="537" y="449" text-anchor="middle" font-size="8.6" fill="#4338ca">团队: 防 bot 回声 + 原/目标目录 RBAC 双检</text>
+
+          <rect x="56" y="464" width="638" height="56" rx="7" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1"/>
+          <text x="375" y="481" text-anchor="middle" font-size="9.5" font-weight="700" fill="#334155">可配置隐私与生命周期策略 (按宿主开关，无需分叉主循环)</text>
+          <text x="375" y="497" text-anchor="middle" font-size="8.7" fill="#475569">本地: Rule 2 分流 (通用架构/契约 → cairn:  ·  私有部署/凭证/TODO → personal:private/*)</text>
+          <text x="375" y="512" text-anchor="middle" font-size="8.7" fill="#4338ca">团队: 四态目录流转 (confirmed / open/tasks / open/discussions / archive) · 正文 ≤88KB / 总 ≤100KB</text>
+
+          <rect x="44" y="542" width="662" height="72" rx="10" fill="#fef3c7" stroke="#d97706" stroke-width="1.5"/>
+          <text x="375" y="563" text-anchor="middle" font-size="10.8" font-weight="700" fill="#92400e">Phase B · 统一独立 Fail-Closed Critic (critic.py · CriticPolicy)</text>
+          <text x="375" y="582" text-anchor="middle" font-size="8.9" fill="#78350f">干净上下文隔离复核 (complete_json / acomplete_json) · 异常 / 超时 / 漏审一律拦截</text>
+          <text x="375" y="600" text-anchor="middle" font-size="8.5" font-weight="600" fill="#92400e" font-family="ui-monospace, Menlo, monospace">LOCAL_CAIRN_CRITIC_POLICY (转 personal)  |  TEAM_SHARED_CRITIC_POLICY (校验来源/脱敏，拒写 skip)</text>
+
+          <rect x="44" y="624" width="662" height="134" rx="10" fill="#f5f3ff" stroke="#c4b5fd" stroke-width="1.2"/>
+          <text x="375" y="644" text-anchor="middle" font-size="10.3" font-weight="700" fill="#6d28d9">工作项状态机 (work_items.py 范式 A) &amp; 本地零 LLM 确定性编译</text>
+
+          <rect x="56" y="654" width="312" height="90" rx="7" fill="#ffffff" opacity="0.96"/>
+          <text x="212" y="673" text-anchor="middle" font-size="9.6" font-weight="700" fill="#6d28d9">共用领域状态机 (范式 A)</text>
+          <text x="212" y="692" text-anchor="middle" font-size="8.7" fill="#334155">• 委派 ≠ 完成 · 强制显式完成证据</text>
+          <text x="212" y="710" text-anchor="middle" font-size="8.7" fill="#334155">• 个人看板 ↔ 团队 4 态 follow-up 双向映射</text>
+          <text x="212" y="728" text-anchor="middle" font-size="8.7" fill="#475569">• 各自保留原生 Markdown 投影格式</text>
+
+          <rect x="380" y="654" width="314" height="90" rx="7" fill="#ffffff" opacity="0.96"/>
+          <text x="537" y="673" text-anchor="middle" font-size="9.6" font-weight="700" fill="#6d28d9">本地可选非 KB 通道 (0 额外 LLM)</text>
+          <text x="537" y="692" text-anchor="middle" font-size="8.6" fill="#334155">• task_compiler.py → tasks/active.md &amp; done/</text>
+          <text x="537" y="710" text-anchor="middle" font-size="8.6" fill="#334155">• trajectory_compiler.py → weekly / learning / profile</text>
+          <text x="537" y="728" text-anchor="middle" font-size="8.6" fill="#475569">• 团队侧按需关闭，仅写入共享工作项</text>
+        </g>
+
+        <g data-flow="auto team search">
+          <line x1="720" y1="420" x2="758" y2="420" stroke="#0891b2" stroke-width="2.5" marker-end="url(#arrowCyan)"/>
+          <text x="739" y="408" text-anchor="middle" font-size="8.4" font-weight="700" fill="#0e7490">写前查重</text>
+          <text x="739" y="436" text-anchor="middle" font-size="8.4" font-weight="700" fill="#0e7490">共用检索</text>
+        </g>
+
+        <g data-flow="search auto team" filter="url(#cardShadow)">
+          <rect x="760" y="302" width="650" height="470" rx="14" fill="url(#cyanGrad)"/>
+          <text x="1085" y="328" text-anchor="middle" font-size="15.5" font-weight="700" fill="#ffffff">统一读侧检索引擎 (kb_search / akb_search · 本地与团队共用)</text>
+          <text x="1085" y="346" text-anchor="middle" font-size="9.5" fill="#cffafe" font-family="ui-monospace, Menlo, monospace">search_engine.py · vault_index.py · PydanticAIAgentRuntime + MarkdownKBStoreAdapter</text>
+
+          <rect x="774" y="358" width="622" height="76" rx="10" fill="#ffffff" opacity="0.96"/>
+          <text x="1085" y="379" text-anchor="middle" font-size="10.4" font-weight="700" fill="#0e7490">① --mode fast · 纯本地 3-Field BM25F (~27ms, 0 LLM)</text>
+          <text x="1085" y="399" text-anchor="middle" font-size="8.9" fill="#334155">meta 2.4× · headings 1.1× · Section Max-P 1.0× · 驼峰/下划线/点号/CJK 双字切词</text>
+          <text x="1085" y="418" text-anchor="middle" font-size="8.8" fill="#475569">1-hop [[wikilink]] 图谱扩展 + 置信度校准 · fast 模式直接返回 hits[] / related[]</text>
+
+          <rect x="774" y="446" width="622" height="130" rx="10" fill="#eff6ff" stroke="#93c5fd" stroke-width="1"/>
+          <text x="1085" y="465" text-anchor="middle" font-size="9.8" font-weight="700" fill="#1d4ed8">② Phase 1 · 无锚点有界 ReAct (仅 rerank / answer 进入 · 零 BM25F 锚定偏差)</text>
+
+          <rect x="786" y="472" width="292" height="35" rx="6" fill="#ffffff" stroke="#bfdbfe" stroke-width="0.9"/>
+          <text x="932" y="487" text-anchor="middle" font-size="9.1" font-weight="700" fill="#1e40af">list_folder(folders, offset?)</text>
+          <text x="932" y="500" text-anchor="middle" font-size="8.0" fill="#475569">50/页分页 · 自动展开小目录 · 附大小提示</text>
+
+          <rect x="1092" y="472" width="292" height="35" rx="6" fill="#ffffff" stroke="#bfdbfe" stroke-width="0.9"/>
+          <text x="1238" y="487" text-anchor="middle" font-size="9.1" font-weight="700" fill="#1e40af">search_in_kb(query, folder?)</text>
+          <text x="1238" y="500" text-anchor="middle" font-size="8.0" fill="#475569">子目录 BM25F 窄化 / 精确标识符定位 (≤8 次)</text>
+
+          <rect x="786" y="513" width="292" height="35" rx="6" fill="#ffffff" stroke="#bfdbfe" stroke-width="0.9"/>
+          <text x="932" y="528" text-anchor="middle" font-size="9.1" font-weight="700" fill="#1e40af">read_article(refs, focus?)</text>
+          <text x="932" y="541" text-anchor="middle" font-size="8.0" fill="#475569">表头保真聚焦切片 · already_read 拦截重复读</text>
+
+          <rect x="1092" y="513" width="292" height="35" rx="6" fill="#ffffff" stroke="#bfdbfe" stroke-width="0.9"/>
+          <text x="1238" y="528" text-anchor="middle" font-size="9.1" font-weight="700" fill="#1e40af">finish(...)</text>
+          <text x="1238" y="541" text-anchor="middle" font-size="8.0" fill="#475569">rerank 免读快结 · answer 必读取证给 citations</text>
+
+          <rect x="786" y="553" width="598" height="17" rx="4" fill="#dbeafe"/>
+          <text x="1085" y="564.5" text-anchor="middle" font-size="7.9" font-weight="600" fill="#1e3a8a" font-family="ui-monospace, Menlo, monospace">SearchBudgets: p1≤12 · p2≤6 · turn=60s · deadline=300s · list=50/页(≤600) · search≤8 · read≤10(≤120K)</text>
+
+          <rect x="774" y="586" width="622" height="74" rx="10" fill="#ecfeff" stroke="#67e8f9" stroke-width="1.1"/>
+          <text x="1085" y="606" text-anchor="middle" font-size="10.1" font-weight="700" fill="#0e7490">③ Phase 2 · 同会话 BM25F 正交增量融合 (KV Cache 62–68%)</text>
+          <text x="1085" y="625" text-anchor="middle" font-size="8.7" fill="#334155">terminate=False 同会话续接 · 注入 Top-16 \ (already_read ∪ p1_matches) 与 [matched sections]</text>
+          <text x="1085" y="644" text-anchor="middle" font-size="8.7" fill="#475569">动态切换 SEARCH_PHASE2_TOOL_REGISTRY (仅 read_article / finish) · 无增量直接 fast_exit</text>
+
+          <rect x="774" y="670" width="622" height="88" rx="10" fill="#f0fdf4" stroke="#86efac" stroke-width="1.2"/>
+          <text x="1085" y="692" text-anchor="middle" font-size="10.3" font-weight="700" fill="#15803d">④ 后置 Grounding 守卫 &amp; 失败软降级</text>
+          <text x="1085" y="712" text-anchor="middle" font-size="8.8" fill="#334155">• .md 路径规范化 · answer 强制 citations ⊆ already_read，丢弃幻觉答案并保留有效 P1 命中</text>
+          <text x="1085" y="730" text-anchor="middle" font-size="8.8" fill="#334155">• 异常/超时软降级为 fast 词法结果 · 完整返回 cacheRead / 耗时 / actions telemetry</text>
+          <text x="1085" y="747" text-anchor="middle" font-size="8.6" fill="#4338ca">• 团队通过 MarkdownKBStoreAdapter 保留 open/tasks/*、archive/* 隔离与目录级 RBAC</text>
+        </g>
+
+        <g data-flow="auto team"><line x1="375" y1="772" x2="375" y2="802" stroke="#2563eb" stroke-width="2.4" marker-end="url(#arrowBlue)"/></g>
+        <g data-flow="search auto team"><line x1="1085" y1="772" x2="1085" y2="802" stroke="#0891b2" stroke-width="2.4" marker-end="url(#arrowCyan)"/></g>
+
+        <g data-flow="auto team search ops" filter="url(#cardShadow)">
+          <rect x="30" y="804" width="1380" height="100" rx="14" fill="url(#slateGrad)"/>
+          <text x="720" y="826" text-anchor="middle" font-size="11.6" font-weight="700" fill="#ffffff" letter-spacing="0.06em">LAYER 3 · UNIFIED RUNTIME, STORAGE &amp; OPS INFRASTRUCTURE (31 .py · stdlib-only)</text>
+
+          <rect x="44" y="836" width="440" height="56" rx="7" fill="#ffffff" opacity="0.96"/>
+          <text x="264" y="855" text-anchor="middle" font-size="9.6" font-weight="700" fill="#334155">全原生 AgentRuntime (agent_runtime.py · llm.py)</text>
+          <text x="264" y="871" text-anchor="middle" font-size="8.3" fill="#475569">pi / openai / claude / codex + 宿主 PydanticAIAgentRuntime</text>
+          <text x="264" y="885" text-anchor="middle" font-size="8.2" fill="#64748b">OpenAI stdlib async · 429/5xx 重试 · 多模态 · AF_UNIX/TCP HMAC</text>
+
+          <rect x="500" y="836" width="440" height="56" rx="7" fill="#ffffff" opacity="0.96"/>
+          <text x="720" y="855" text-anchor="middle" font-size="9.5" font-weight="700" fill="#334155">统一存储 &amp; 权限门禁 (kb_store.py · vault_index.py · config.py)</text>
+          <text x="720" y="871" text-anchor="middle" font-size="8.3" fill="#475569">KBStore 协议: 本地 SHA-256 原子写 / 团队 MarkdownKB 事务恢复</text>
+          <text x="720" y="885" text-anchor="middle" font-size="8.2" fill="#64748b">目录级 RBAC (AccessPolicy) · 拒绝 symlink · 跨平台文件锁</text>
+
+          <rect x="956" y="836" width="440" height="56" rx="7" fill="#ffffff" opacity="0.96"/>
+          <text x="1176" y="855" text-anchor="middle" font-size="9.2" font-weight="700" fill="#334155">状态、审计 &amp; 运维 CLI (store · audit · maintenance · cli · ux)</text>
+          <text x="1176" y="871" text-anchor="middle" font-size="8.3" fill="#475569">独立 ~/.kb-digest/ · 月轮转 WAL SQLite 审计 (--since / --diff)</text>
+          <text x="1176" y="885" text-anchor="middle" font-size="8.2" fill="#64748b">5 阶段路由 (默认 medium) · 2 核心技能 · 箭头键 TUI</text>
+        </g>
+
+        <g data-flow="auto team"><line x1="253" y1="904" x2="253" y2="934" stroke="#059669" stroke-width="2.4" marker-end="url(#arrowGreen)"/></g>
+        <g data-flow="auto ops"><line x1="720" y1="904" x2="720" y2="934" stroke="#059669" stroke-width="2.4" marker-end="url(#arrowGreen)"/></g>
+        <g data-flow="auto team search ops"><line x1="1186" y1="904" x2="1186" y2="934" stroke="#059669" stroke-width="2.4" marker-end="url(#arrowGreen)"/></g>
+
+        <g data-flow="auto team" filter="url(#cardShadow)">
+          <rect x="30" y="936" width="446" height="104" rx="14" fill="url(#greenGrad)"/>
+          <text x="253" y="960" text-anchor="middle" font-size="13.8" font-weight="700" fill="#ffffff">共享团队知识库</text>
+          <text x="253" y="976" text-anchor="middle" font-size="9.1" fill="#ccfbf1" font-family="ui-monospace, Menlo, monospace">cairn/ &amp; Team Gateway Store</text>
+          <rect x="44" y="985" width="418" height="44" rx="7" fill="#ffffff" opacity="0.95"/>
+          <text x="253" y="1003" text-anchor="middle" font-size="9.0" font-weight="700" fill="#0f766e">本地 cairn/: projects/ · patterns/ · contacts/ · tooling/</text>
+          <text x="253" y="1019" text-anchor="middle" font-size="8.6" fill="#475569">团队四态: confirmed/ · open/tasks/ · open/discussions/ · archive/</text>
+        </g>
+
+        <g data-flow="auto ops" filter="url(#cardShadow)">
+          <rect x="496" y="936" width="446" height="104" rx="14" fill="url(#greenGrad)"/>
+          <text x="719" y="960" text-anchor="middle" font-size="13.8" font-weight="700" fill="#ffffff">个人知识库 &amp; 成长体系</text>
+          <text x="719" y="976" text-anchor="middle" font-size="9.1" fill="#ccfbf1" font-family="ui-monospace, Menlo, monospace">personal/ · growth-summary (按需推导)</text>
+          <rect x="510" y="985" width="418" height="44" rx="7" fill="#ffffff" opacity="0.95"/>
+          <text x="719" y="1003" text-anchor="middle" font-size="9.0" font-weight="700" fill="#0f766e">private/ · security/ · tasks/active.md &amp; done/</text>
+          <text x="719" y="1019" text-anchor="middle" font-size="8.6" fill="#475569">weekly/YYYY-MM.md · learning/ · profile/ → 按需生成阶段成长报告</text>
+        </g>
+
+        <g data-flow="auto team search ops" filter="url(#cardShadow)">
+          <rect x="962" y="936" width="448" height="104" rx="14" fill="url(#greenGrad)"/>
+          <text x="1186" y="960" text-anchor="middle" font-size="13.8" font-weight="700" fill="#ffffff">状态、审计账本 &amp; 检索响应</text>
+          <text x="1186" y="976" text-anchor="middle" font-size="9.1" fill="#ccfbf1" font-family="ui-monospace, Menlo, monospace">~/.kb-digest/ · ~/.local/bin/kb-digest</text>
+          <rect x="976" y="985" width="420" height="44" rx="7" fill="#ffffff" opacity="0.95"/>
+          <text x="1186" y="1003" text-anchor="middle" font-size="8.9" font-weight="700" fill="#0f766e">kb-config.json · config.json · state.sqlite3 · audit/*.sqlite3</text>
+          <text x="1186" y="1019" text-anchor="middle" font-size="8.6" fill="#475569">检索 JSON: hits[] · related[] · answer · citations[] · telemetry</text>
+        </g>
+
+        <g data-flow="all" filter="url(#softShadow)">
+          <rect x="30" y="1062" width="1380" height="72" rx="8" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.2" stroke-dasharray="4 3"/>
+          <text x="48" y="1086" font-size="9.6" font-weight="700" fill="#0f172a">图例:</text>
+          <rect x="86" y="1077" width="12" height="12" rx="3" fill="#1f2937"/>
+          <text x="103" y="1086.5" font-size="9.1" fill="#334155">入口与适配</text>
+          <rect x="176" y="1077" width="12" height="12" rx="3" fill="#2563eb"/>
+          <text x="193" y="1086.5" font-size="9.1" fill="#334155">统一写侧引擎</text>
+          <rect x="278" y="1077" width="12" height="12" rx="3" fill="#0891b2"/>
+          <text x="295" y="1086.5" font-size="9.1" fill="#334155">统一读侧检索引擎</text>
+          <rect x="404" y="1077" width="12" height="12" rx="3" fill="#fef3c7" stroke="#d97706" stroke-width="1"/>
+          <text x="421" y="1086.5" font-size="9.1" fill="#334155">Fail-Closed Critic</text>
+          <rect x="528" y="1077" width="12" height="12" rx="3" fill="#f5f3ff" stroke="#c4b5fd" stroke-width="1"/>
+          <text x="545" y="1086.5" font-size="9.1" fill="#334155">范式 A 工作项 &amp; 确定性编译</text>
+          <rect x="700" y="1077" width="12" height="12" rx="3" fill="#64748b"/>
+          <text x="717" y="1086.5" font-size="9.1" fill="#334155">共享底座</text>
+          <rect x="774" y="1077" width="12" height="12" rx="3" fill="#059669"/>
+          <text x="791" y="1086.5" font-size="9.1" fill="#334155">持久化输出</text>
+          <line x1="864" y1="1083" x2="894" y2="1083" stroke="#0891b2" stroke-width="2.4"/>
+          <text x="901" y="1086.5" font-size="9.1" fill="#334155">主数据流 / 跨引擎复用</text>
+          <line x1="1028" y1="1083" x2="1058" y2="1083" stroke="#64748b" stroke-width="2" stroke-dasharray="5 3"/>
+          <text x="1065" y="1086.5" font-size="9.1" fill="#334155">配置 / 体检 / 审计</text>
+          <text x="1392" y="1086.5" text-anchor="end" font-size="9.1" font-weight="600" fill="#475569">kb-digest-core v0.2.1 · 2026-12-30</text>
+
+          <text x="48" y="1113" font-size="8.8" fill="#475569">实测基线:</text>
+          <text x="104" y="1113" font-size="8.8" font-weight="700" fill="#0f766e">写侧 47 会话 (Agent vs 旧工作流): UPDATE 63.8% → 78.7% (+14.9pp) · 写入 116→57 (-51%) · 37.3s (4.05×)</text>
+          <text x="646" y="1113" font-size="8.8" fill="#64748b">|</text>
+          <text x="658" y="1113" font-size="8.8" font-weight="700" fill="#0f766e">读侧 492 篇: S1 100% (15/15) · S2 FP 0/8 · S3 100% (12/12) · S4b P50 5.45s</text>
+          <text x="1088" y="1113" font-size="8.8" fill="#64748b">|</text>
+          <text x="1100" y="1113" font-size="8.8" font-weight="700" fill="#0f766e">团队网关全量: 1081 passed, 0 failed</text>
+          <text x="1392" y="1113" text-anchor="end" font-size="8.6" fill="#64748b">零外部依赖</text>
+        </g>
+      </svg>
+    </div>
+
+    <div id="detailPanel" class="card"></div>
+  </div>
+
+  <script>
+    const DETAILS = {
+      all: {
+        title: "全部总览：4 层汇聚架构（单核双宿主）",
+        badge: "kb-digest-core v0.2.1 · 2026-12-30",
+        cmd: "kb-digest {setup|doctor|status|config|enable|disable|agents|retry|sync|tidy|run|manual|search|read|growth-summary|audit|install|uninstall}",
+        steps: [
+          "Layer 1（入口适配）：本地自动/手动 Digest、团队群聊 Digest、统一检索入口与运维 CLI 各自只负责采集窗口、脱敏强度与宿主扩展工具。",
+          "Layer 2（两大统一引擎）：本地与团队共用同一写侧 Agentic Digest 引擎（run/arun_agent_tool_session + 局部替换守卫 + 统一 CriticPolicy + 范式 A 工作项状态机）和同一读侧检索引擎（kb_search / akb_search）。",
+          "Layer 3（统一底座）：全原生 AgentRuntime（pi/openai/claude/codex + PydanticAIAgentRuntime）、KBStore 存储与崩溃恢复、AccessPolicy 目录级 RBAC 与月轮转 WAL 审计。",
+          "Layer 4（持久化输出）：共享团队库（cairn/ 或团队四态目录）、个人库（personal/）、状态与月度审计账本。"
+        ],
+        guards: [
+          "局部增量替换 edits（old_text → new_text）配合 7 重编辑守卫与 TOCTOU sha256/rev 并发保护。",
+          "写侧 Critic 与读侧 Grounding 均为 Fail-Closed：异常、超时、漏审或未读引用一律拦截/降级。",
+          "Python ≥3.11 零第三方依赖，跨 macOS / Linux / Windows。"
+        ],
+        metrics: "写侧 47 会话: UPDATE 63.8%→78.7% (+14.9pp), 37.3s (4.05×) · 读侧 492 篇: S1 100%, S2 FP 0/8, S3 100% · 团队 1081 passed"
+      },
+      auto: {
+        title: "① 本地自动 / 手动 Digest",
+        badge: "4 Coding Agent 源 · 双触发 · manual 不推游标",
+        cmd: "kb-digest run --once [--dry-run] [--limit 2]  |  kb-digest manual --input /path/to/session.json [--scope ...]",
+        steps: [
+          "discover_sessions() 扫描 Pi / Codex / Claude / Antigravity 会话；后台按 idle ≥ 1h 或 max_age ≥ 5h 触发，manual 跳过游标推进。",
+          "经 Tier-1 宽容脱敏（strict=False）与 SHA-256 前缀哈希增量窗口（38KB）切片后，垂直进入统一写侧引擎。",
+          "Phase A 调用核心工具 + 可选 stage_task_events / stage_trajectory_signals；Phase B 由 LOCAL_CAIRN_CRITIC_POLICY 隔离复核（敏感项分流至 personal:）。",
+          "确定性非 KB 编译器零额外 LLM 更新 tasks/active.md 与 weekly/learning/profile/；收尾记录写入 ~/.kb-digest/state.sqlite3 与月度审计。"
+        ],
+        guards: [
+          "Read-Before-Edit + 7 重守卫 + Anti-Over-Creation HOLD + cairn Top-2 未读门禁。",
+          "本地崩溃恢复由 state.sqlite3 的 pending_publications 表承担，保持 Obsidian 目录干净。"
+        ],
+        metrics: "写侧 47 个会话: 47/47 0 err · 写入 116→57 (-51%) · uncached -73.7% · 37.3s"
+      },
+      team: {
+        title: "② 团队群聊网关 Digest",
+        badge: "Team Gateway · 复用统一写/读/评审核心",
+        cmd: "/kb-digest [focus]  |  /kb-digest --attachment \"file.html\" <focus>",
+        steps: [
+          "定时群聊窗口与手动 /kb-digest 经严格脱敏（strict=True）后垂直汇入同一写侧引擎（arun_agent_tool_session + ToolRegistry）。",
+          "通过 PydanticAIAgentRuntime 驱动主循环，并按需挂载 fetch_older_messages 与 team_kb_read_attachment（有界内存切片证据）。",
+          "写前查重与前台语义检索经 MarkdownKBStoreAdapter（保留 open/tasks/* 与 archive/* 隔离、symlink 校验与目录 RBAC）直接复用右侧 akb_search。",
+          "Phase B 走 TEAM_SHARED_CRITIC_POLICY（校验来源与脱敏，异常/漏审一律 skip）；底层由 MarkdownKB 事务恢复与月度审计保障原子性。"
+        ],
+        guards: [
+          "require_human_new_evidence 防 bot 回声循环；跨目录迁移执行原目录 + 目标目录 RBAC 双检。",
+          "正文 ≤88KB / 总 ≤100KB 体积上限，支持局部替换 edits 免重写整篇。"
+        ],
+        metrics: "团队网关全量 pytest: 1081 passed, 0 failed · digest_agent 主循环已支持可插拔非 PydanticAI runtime"
+      },
+      search: {
+        title: "③ 统一检索 & 聚焦读取",
+        badge: "fast / rerank / answer · 本地与团队共用",
+        cmd: "kb-digest search \"<query>\" --mode fast|rerank|answer [--terms alias1 ...] [--agent-runtime auto]",
+        steps: [
+          "--mode fast：纯本地 3-Field BM25F（meta 2.4× / headings 1.1× / Section Max-P 1.0×）+ 1-hop [[wikilink]] + 置信度校准（~27ms, 0 LLM）。",
+          "rerank / answer 进入 Phase 1 无锚点有界 ReAct（零 BM25F 种子偏差）：list_folder（50/页 + 自动展开 + 大小提示）、search_in_kb（≤8）、read_article（表头保真切片）、finish。",
+          "Phase 2 在同一会话内通过 terminate=False 注入 bm25_delta = Top-16 \\ (already_read ∪ p1_matches)，无增量直接 fast_exit（KV Cache 62–68%）。",
+          "后置 Grounding 守卫强制 citations ⊆ already_read，丢弃幻觉答案并在异常时软降级至 fast 词法结果。"
+        ],
+        guards: [
+          "SearchBudgets 异常熔断默认：p1≤12, p2≤6, turn=60s, deadline=300s, list=50/页(≤600), search≤8, read≤10(单篇≤16K, 总≤120K)。",
+          "already_read 严格拦截重复读文；团队通过 MarkdownKBStoreAdapter 无缝接入。"
+        ],
+        metrics: "492 篇实测: S1 Hit@1 100% (15/15, cache 66.6%) · S2 FP 0/8 · S3 Grounding 100% (12/12) · S4b P50 5.45s"
+      },
+      ops: {
+        title: "④ 安装向导 & 运维观测",
+        badge: "2 核心技能 · 自动 v1→v2 · 按需 sync / tidy",
+        cmd: "kb-digest {setup|sync --remote <url>|tidy --dry-run --deep|config set stage.agent_digest.thinking medium|doctor|status|audit --since 7d --diff}",
+        steps: [
+          "setup 6 步箭头键 TUI 向导（默认 mode=full）：自动检测并迁移 v1→v2 kb-config.json（保留 .v1.bak），仅安装 2 个核心技能（kb、kb-digest）并自动清理旧版受管退役技能。",
+          "原 kb-sync 与 kb-tidy 合并进 CLI：`kb-digest sync` 按需绑定 `--remote` 并含 LLM 三方冲突合并；`kb-digest tidy` 封装 lint、update-index 自动修复与可选 `--deep` 语义巡检。",
+          "doctor 执行 13 项体检（11 常驻 + installed_agents / launchd_stderr 2 条件项）；status 展示运行模式、今日/7 天写入统计与各阶段模型/thinking 路由。",
+          "通过 `kb-digest config set stage.<stage>.thinking <level>` 单独调整 5 个阶段推理强度（agent_digest 默认 medium，DeepSeek 推荐 high）。"
+        ],
+        guards: [
+          "uninstall 默认保留全部知识库与 ~/.kb-digest/；仅 --purge-state 清空状态目录（内置根/家目录保护）。",
+          "OpenAI-compat 后端需额外设置 `openai_send_reasoning_effort true` 才会透传 reasoning_effort。"
+        ],
+        metrics: "13 项体检 · 36/36 核心单元测试 (-B -W error, 0 warnings) · 跨 macOS / Linux / Windows"
+      }
+    };
+
+    const svg = document.getElementById("archSvg");
+    const panel = document.getElementById("detailPanel");
+    const buttons = Array.from(document.querySelectorAll(".trigger-btn"));
+
+    function renderPanel(key) {
+      const d = DETAILS[key] || DETAILS.all;
+      panel.innerHTML = `
+        <div class="panel-head">
+          <div class="panel-title-wrap">
+            <h2 class="panel-title">${d.title}</h2>
+            <span class="badge">${d.badge}</span>
+          </div>
+          <span class="metrics">${d.metrics}</span>
+        </div>
+        <div class="cmd-box">${d.cmd}</div>
+        <div class="cols">
+          <div>
+            <div class="col-label">执行链路</div>
+            <ol class="step-list">${d.steps.map(s => `<li>${s}</li>`).join("")}</ol>
+          </div>
+          <div>
+            <div class="col-label">关键守卫 &amp; 约束</div>
+            <ul class="guard-list">${d.guards.map(g => `<li>${g}</li>`).join("")}</ul>
+          </div>
+        </div>
+      `;
+    }
+
+    function applyFilter(key) {
+      buttons.forEach(btn => {
+        btn.classList.toggle("is-active", btn.dataset.trigger === key);
+      });
+      const nodes = svg.querySelectorAll("[data-flow]");
+      if (key === "all") {
+        svg.classList.remove("filtering");
+        nodes.forEach(n => n.classList.remove("active", "dimmed"));
+      } else {
+        svg.classList.add("filtering");
+        nodes.forEach(n => {
+          const list = (n.getAttribute("data-flow") || "").split(/\s+/);
+          const hit = list.includes("all") || list.includes(key);
+          n.classList.toggle("active", hit);
+          n.classList.toggle("dimmed", !hit);
+        });
+      }
+      renderPanel(key);
+    }
+
+    buttons.forEach(btn => btn.addEventListener("click", () => applyFilter(btn.dataset.trigger)));
+    svg.querySelectorAll("[data-select]").forEach(el => {
+      el.addEventListener("click", () => applyFilter(el.getAttribute("data-select")));
+    });
+
+    const zoomFit = document.getElementById("zoomFit");
+    const zoomFull = document.getElementById("zoomFull");
+    function setZoom(mode) {
+      if (mode === "fit") {
+        svg.classList.add("fit");
+        svg.style.width = "";
+        zoomFit.classList.add("is-active");
+        zoomFull.classList.remove("is-active");
+      } else {
+        svg.classList.remove("fit");
+        svg.style.width = "1440px";
+        zoomFull.classList.add("is-active");
+        zoomFit.classList.remove("is-active");
+      }
+    }
+    zoomFit.addEventListener("click", () => setZoom("fit"));
+    zoomFull.addEventListener("click", () => setZoom("full"));
+
+    applyFilter("all");
+  </script>
+</body>
+</html>

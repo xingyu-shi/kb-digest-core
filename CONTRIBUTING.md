@@ -33,7 +33,7 @@ python3 -B -W error -m unittest discover -s tests -v
 python3 -B -W error -m unittest tests.test_kb_digest_core.TestDualTriggerPipelineAndCLI.test_search_timeout_fallback_and_phase2_low_budget_guard -v
 ```
 
-Keep `docs/HANDBOOK.md`, `docs/architecture.svg`, and `docs/architecture.html` in sync whenever behavior, defaults, or module counts change.
+Keep `README.md` / `README.zh-CN.md`, `docs/HANDBOOK.md`, and both English/Chinese architecture diagrams (`docs/architecture.{svg,html}` and `docs/architecture.zh-CN.{svg,html}`) in sync whenever behavior, defaults, or module counts change.
 
 ## Local Evaluations
 

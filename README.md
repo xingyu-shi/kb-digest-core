@@ -10,6 +10,8 @@
 [![Homebrew Tap](https://img.shields.io/badge/homebrew-xingyu--shi%2Ftap-FBB040?logo=homebrew&logoColor=white)](#quick-start)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
+**English** | [简体中文](README.zh-CN.md)
+
 [Quick Start](#quick-start) · [How It Works](#how-it-works) · [Commands](#everyday-commands) · [Benchmarks](#benchmarks) · [Docs](#documentation) · [Contributing](#contributing)
 
 </div>
@@ -143,9 +145,10 @@ Measured on `2026-12-29` using a frontier flash model (`pi`, `low` thinking).
 
 | Document | Contents |
 |---|---|
-| [docs/HANDBOOK.md](docs/HANDBOOK.md) | Architecture deep dive, configuration reference, supported matrix, doctor checks & troubleshooting |
-| [docs/architecture.svg](docs/architecture.svg) | Static 4-layer architecture diagram |
-| [docs/architecture.html](docs/architecture.html) | Offline interactive trigger-path explorer (open locally in a browser) |
+| [README.zh-CN.md](README.zh-CN.md) | Simplified Chinese README |
+| [docs/HANDBOOK.md](docs/HANDBOOK.md) | Architecture deep dive, configuration reference, supported matrix, doctor checks & troubleshooting (Chinese) |
+| [docs/architecture.svg](docs/architecture.svg) · [中文版](docs/architecture.zh-CN.svg) | Static 4-layer architecture diagram |
+| [docs/architecture.html](docs/architecture.html) · [中文版](docs/architecture.zh-CN.html) | Offline interactive trigger-path explorer (open locally in a browser) |
 | [CONTRIBUTING.md](CONTRIBUTING.md) | Development rules, running tests, downstream vendored sync & Homebrew release automation |
 | [evals/README.md](evals/README.md) | Evaluation suite layout (`evals/local/` stays gitignored) |
 
