@@ -1369,6 +1369,24 @@ def run_setup_wizard(
             raise Deferred(f"vault-dir-not-found:{vp_res}")
         return vp_res, layout_created
 
+    def _prompt_kb_dir(
+        default_kb: str,
+        kb_cfg_hint: dict[str, Any] | None = None,
+        *,
+        max_attempts: int = 3,
+    ) -> tuple[Path, dict[str, list[str]]]:
+        last_exc: Deferred | None = None
+        for attempt in range(1, max_attempts + 1):
+            v_raw = _ask(input_fn, "Knowledge base directory path (will be created if missing)", default_kb)
+            try:
+                return _prepare_kb_dir(v_raw, kb_cfg_hint)
+            except Deferred as exc:
+                last_exc = exc
+                if attempt < max_attempts:
+                    print_fn(f"  [warn] Invalid KB directory ({exc}). Please enter a different directory.")
+        assert last_exc is not None
+        raise last_exc
+
     if kb_cfg_path.is_file():
         existing_kb_obj: dict[str, Any] | None = None
         existing_err: str | None = None
@@ -1394,12 +1412,23 @@ def run_setup_wizard(
                 if not _ask_yes_no(input_fn, f"Directory {existing_vp} does not exist yet. Create it now?", default=True):
                     raise Deferred(f"vault-dir-not-found:{existing_vp}")
                 pre_layout_res = ensure_kb_layout(existing_vp, existing_kb_obj, home_dir=home_dir)
+            raw_ns = existing_kb_obj.get("namespaces") if existing_kb_obj else None
+            has_valid_ns = isinstance(raw_ns, dict) and any(
+                isinstance(v, dict) and bool(v.get("path")) for v in raw_ns.values()
+            )
+            if not has_valid_ns:
+                print_fn(f"  [warn] Existing {kb_cfg_path} has no valid namespaces; restoring default cairn/personal namespaces.")
+                cap_targets = (
+                    existing_kb_obj.get("capability_targets")
+                    if existing_kb_obj and isinstance(existing_kb_obj.get("capability_targets"), list)
+                    else []
+                )
+                write_kb_config(kb_cfg_path, build_default_kb_config(existing_vp, capability_targets=cap_targets))
             print_fn(f"  Using existing {kb_cfg_path} (kb_dir={existing_vp})")
         else:
             print_fn(f"  [warn] Existing {kb_cfg_path} has an invalid KB directory ({existing_err}); please choose a valid directory.")
             default_kb = str(_default_kb_dir())
-            v_str = _ask(input_fn, "Knowledge base directory path (will be created if missing)", default_kb)
-            vp, pre_layout_res = _prepare_kb_dir(v_str, existing_kb_obj)
+            vp, pre_layout_res = _prompt_kb_dir(default_kb, existing_kb_obj)
             if existing_kb_obj is not None and isinstance(existing_kb_obj.get("namespaces"), dict) and existing_kb_obj["namespaces"]:
                 existing_kb_obj["vault_path"] = str(vp)
                 write_kb_config(kb_cfg_path, existing_kb_obj)
@@ -1408,16 +1437,20 @@ def run_setup_wizard(
             print_fn(f"  Updated -> {kb_cfg_path} (kb_dir={vp})")
     elif imported_kb_data is not None:
         v_str = str(imported_kb_data.get("vault_path") or imported_kb_data.get("vault") or "")
-        if not v_str or not Path(v_str).expanduser().is_dir():
-            v_str = _ask(input_fn, "Knowledge base directory path (will be created if missing)", v_str)
-        vp, pre_layout_res = _prepare_kb_dir(v_str, imported_kb_data)
+        if v_str and Path(v_str).expanduser().is_dir():
+            try:
+                vp, pre_layout_res = _prepare_kb_dir(v_str, imported_kb_data)
+            except Deferred as exc:
+                print_fn(f"  [warn] Invalid KB directory ({exc}). Please enter a different directory.")
+                vp, pre_layout_res = _prompt_kb_dir(v_str or str(_default_kb_dir()), imported_kb_data)
+        else:
+            vp, pre_layout_res = _prompt_kb_dir(v_str or str(_default_kb_dir()), imported_kb_data)
         imported_kb_data["vault_path"] = str(vp)
         write_kb_config(kb_cfg_path, imported_kb_data)
         print_fn(f"  Migrated -> {kb_cfg_path} (kb_dir={vp})")
     else:
         default_kb = str(_default_kb_dir())
-        v_str = _ask(input_fn, "Knowledge base directory path (will be created if missing)", default_kb)
-        vp, pre_layout_res = _prepare_kb_dir(v_str)
+        vp, pre_layout_res = _prompt_kb_dir(default_kb)
         write_kb_config(kb_cfg_path, build_default_kb_config(vp))
         print_fn(f"  Created -> {kb_cfg_path} (kb_dir={vp})")
 

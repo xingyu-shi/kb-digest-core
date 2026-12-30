@@ -4756,6 +4756,91 @@ class TestDualTriggerPipelineAndCLI(unittest.TestCase):
             )
             self.assertTrue((recovered_kb / "cairn" / "projects").is_dir())
 
+            # 6. Existing kb-config.json with valid vault_path + empty namespaces restores defaults & keeps capability_targets
+            home_empty_ns = root / "home_empty_ns"
+            home_empty_ns.mkdir(parents=True)
+            ns_kb = root / "ns_kb"
+            ns_kb.mkdir()
+            cap_entry = [{"path": str(root / "CUSTOM.md"), "label": "custom"}]
+            (home_empty_ns / "kb-config.json").write_text(
+                json.dumps({"version": 2, "vault_path": str(ns_kb), "capability_targets": cap_entry, "namespaces": {}}),
+                encoding="utf-8",
+            )
+            ns_out: list[str] = []
+            answers_ns = iter([
+                "2",
+                "0", "https://example.invalid/v1",
+                "0", "TEST_DUMMY_ENV_NAME",
+                "0", "gpt-test",
+                "",
+                "0",
+                "1",
+                str(code_dir),
+                "NS User",
+                "1",
+                "n",
+                "1",
+                "y",
+                "1",
+            ])
+            with mock.patch.dict(os.environ, {"TEST_DUMMY_ENV_NAME": "dummy-never-saved"}):
+                run_setup_wizard(
+                    home_dir=home_empty_ns,
+                    input_fn=lambda _p: next(answers_ns),
+                    print_fn=ns_out.append,
+                    detect_runtimes_fn=lambda _c: {"openai": {"available": True}},
+                    detect_agents_fn=lambda: {},
+                    legacy_kb_config_path=root / "no-legacy-kb.json",
+                    legacy_config_path=root / "no-legacy-cfg.json",
+                )
+            self.assertTrue(any("no valid namespaces" in line for line in ns_out))
+            fixed_cfg = json.loads((home_empty_ns / "kb-config.json").read_text(encoding="utf-8"))
+            self.assertEqual(set(fixed_cfg["namespaces"].keys()), {"cairn", "personal"})
+            self.assertEqual(fixed_cfg["capability_targets"], cap_entry)
+            self.assertTrue((ns_kb / "cairn" / "projects").is_dir())
+
+            # 7. Step 2 retries invalid path input instead of aborting on first mistake
+            home_retry = root / "home_retry"
+            bad_nested = home_retry / "nested"
+            bad_nested.mkdir(parents=True)
+            good_kb = root / "good_retry_kb"
+            good_kb.mkdir()
+            retry_out: list[str] = []
+            answers_retry = iter([
+                str(bad_nested),                    # attempt 1: unsafe inside home_dir
+                str(good_kb),                       # attempt 2: valid empty dir
+                "2",
+                "0", "https://example.invalid/v1",
+                "0", "TEST_DUMMY_ENV_NAME",
+                "0", "gpt-test",
+                "",
+                "0",
+                "1",
+                str(code_dir),
+                "Retry User",
+                "1",
+                "n",
+                "1",
+                "y",
+                "1",
+            ])
+            with mock.patch.dict(os.environ, {"TEST_DUMMY_ENV_NAME": "dummy-never-saved"}):
+                run_setup_wizard(
+                    home_dir=home_retry,
+                    input_fn=lambda _p: next(answers_retry),
+                    print_fn=retry_out.append,
+                    detect_runtimes_fn=lambda _c: {"openai": {"available": True}},
+                    detect_agents_fn=lambda: {},
+                    legacy_kb_config_path=root / "no-legacy-kb.json",
+                    legacy_config_path=root / "no-legacy-cfg.json",
+                )
+            self.assertTrue(any("[warn] Invalid KB directory" in line for line in retry_out))
+            self.assertEqual(
+                json.loads((home_retry / "kb-config.json").read_text(encoding="utf-8"))["vault_path"],
+                str(good_kb.resolve()),
+            )
+            self.assertTrue((good_kb / "cairn" / "projects").is_dir())
+
 
 if __name__ == "__main__":
     unittest.main()
