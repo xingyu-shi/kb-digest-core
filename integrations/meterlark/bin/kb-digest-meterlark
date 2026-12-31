@@ -1,0 +1,1297 @@
+#!/usr/bin/env python3
+"""Meterlark stdio-json dashboard and notification plugin for kb-digest-core.
+
+Python 3.9+ pure standard library (zero external dependencies, compatible with
+macOS /usr/bin/python3 under minimal GUI PATH). Strictly read-only on
+state.sqlite3 and audit/*.sqlite3 — never acquires writer.lock.
+"""
+from __future__ import annotations
+
+import datetime as _dt
+import json
+import os
+import plistlib
+import re
+import shutil
+import sqlite3
+import subprocess
+import sys
+import tempfile
+import time
+from pathlib import Path
+from typing import Any, Dict, List, Optional, Tuple
+
+PLUGIN_ID = "com.xingyu.kb-digest"
+PROTOCOL_VERSION = 1
+CLI_TIMEOUT_SECONDS = 4.0
+MAX_NOTIFICATIONS = 32
+MAX_BATCH_NOTIFICATIONS = 8
+MAX_AUDIT_ROWS = 500
+MAX_PROGRESS_ROWS = 8
+MAX_TODAY_ARTICLE_ROWS = 4
+MAX_SEEN_BATCH_IDS = 500
+MAX_SEEN_KEYS = 200
+NOTIFY_STATE_FILENAME = "meterlark-notify-state.json"
+DEFAULT_LAUNCHD_LABEL = "local.kb-auto-digest"
+DEFAULT_PLIST_PATH = Path.home() / "Library" / "LaunchAgents" / (DEFAULT_LAUNCHD_LABEL + ".plist")
+
+_CONTROL_RE = re.compile(r"[\x00-\x1f\x7f-\x9f]+")
+_WS_RE = re.compile(r"\s+")
+_SAFE_ID_RE = re.compile(r"[^A-Za-z0-9._:-]+")
+_AUDIT_FILE_RE = re.compile(r"^\.kb-audit-(\d{4}-\d{2})\.sqlite3$")
+
+
+def _clean_text(value: Any, max_bytes: int, fallback: str = "-") -> str:
+    text = str(value if value is not None else "")
+    text = _CONTROL_RE.sub(" ", text)
+    text = _WS_RE.sub(" ", text).strip()
+    if not text:
+        text = fallback
+    encoded = text.encode("utf-8")
+    if len(encoded) <= max_bytes:
+        return text
+    ellipsis = "..."
+    target = max(1, max_bytes - len(ellipsis))
+    trimmed = encoded[:target].decode("utf-8", errors="ignore").rstrip()
+    return (trimmed or fallback)[:max_bytes] + (ellipsis if trimmed and len(ellipsis) <= max_bytes else "")
+
+
+def _loc(en: str, zh: str, max_bytes: int = 480) -> Dict[str, Any]:
+    en_clean = _clean_text(en, max_bytes)
+    zh_clean = _clean_text(zh, max_bytes)
+    if zh_clean == en_clean:
+        return {"fallback": en_clean}
+    return {"fallback": en_clean, "translations": {"zh-Hans": zh_clean}}
+
+
+def _text_payload(en: str, zh: str, max_bytes: int = 480) -> Dict[str, Any]:
+    return {"text": _loc(en, zh, max_bytes=max_bytes)}
+
+
+def _safe_id(raw: str, prefix: str = "evt") -> str:
+    cleaned = _SAFE_ID_RE.sub("-", str(raw or "")).strip("-._:")
+    if not cleaned:
+        cleaned = prefix
+    return cleaned[:128]
+
+
+def _atomic_write_json(path: Path, data: Dict[str, Any]) -> None:
+    path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+    payload = json.dumps(data, ensure_ascii=False, sort_keys=True, indent=2) + "\n"
+    fd, tmp_name = tempfile.mkstemp(prefix=".meterlark-state-", dir=str(path.parent))
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as fh:
+            fh.write(payload)
+        try:
+            os.chmod(tmp_name, 0o600)
+        except OSError:
+            pass
+        os.replace(tmp_name, str(path))
+    except Exception:
+        try:
+            os.unlink(tmp_name)
+        except OSError:
+            pass
+        raise
+
+
+def _load_notify_state(path: Path) -> Tuple[Optional[Dict[str, Any]], bool]:
+    if not path.is_file():
+        return None, True
+    try:
+        raw = json.loads(path.read_text(encoding="utf-8"))
+        if isinstance(raw, dict):
+            return raw, False
+    except Exception:
+        pass
+    return None, True
+
+
+def _resolve_state_dir(config: Dict[str, Any]) -> Path:
+    override = str(config.get("homeDir") or "").strip()
+    if override:
+        return Path(override).expanduser()
+    env_home = os.environ.get("KB_DIGEST_HOME", "").strip()
+    if env_home:
+        return Path(env_home).expanduser()
+    return Path.home() / ".kb-digest"
+
+
+def _augmented_path() -> str:
+    extras = [
+        str(Path.home() / ".local" / "bin"),
+        "/Library/Frameworks/Python.framework/Versions/Current/bin",
+        "/opt/homebrew/bin",
+        "/usr/local/bin",
+        "/usr/bin",
+        "/bin",
+    ]
+    current = os.environ.get("PATH", "")
+    parts = [p for p in current.split(":") if p]
+    merged: List[str] = []
+    for item in extras + parts:
+        if item and item not in merged:
+            merged.append(item)
+    return ":".join(merged)
+
+
+def _is_exec(path: Path) -> bool:
+    try:
+        return path.is_file() and os.access(str(path), os.X_OK)
+    except OSError:
+        return False
+
+
+def _resolve_cli_commands(config: Dict[str, Any], state_dir: Path, plist_path: Path) -> List[List[str]]:
+    cmds: List[List[str]] = []
+    seen = set()
+
+    def add(cmd: List[str]) -> None:
+        key = tuple(cmd)
+        if key not in seen:
+            seen.add(key)
+            cmds.append(cmd)
+
+    override = str(config.get("cliPath") or "").strip()
+    if override:
+        p = Path(override).expanduser()
+        if _is_exec(p):
+            add([str(p), "--home", str(state_dir), "status", "--json"])
+        else:
+            # Explicit cliPath override that does not exist should not silently
+            # fall through to another binary during tests/troubleshooting.
+            return []
+
+    for candidate in (
+        Path.home() / ".local" / "bin" / "kb-digest",
+        Path("/opt/homebrew/bin/kb-digest"),
+        Path("/usr/local/bin/kb-digest"),
+    ):
+        if _is_exec(candidate):
+            add([str(candidate), "--home", str(state_dir), "status", "--json"])
+
+    found = shutil.which("kb-digest", path=_augmented_path())
+    if found:
+        add([found, "--home", str(state_dir), "status", "--json"])
+
+    if plist_path.is_file():
+        try:
+            plist_data = plistlib.loads(plist_path.read_bytes())
+            prog_args = plist_data.get("ProgramArguments") or []
+            if prog_args and isinstance(prog_args[0], str) and _is_exec(Path(prog_args[0])):
+                add([prog_args[0], "-B", "-m", "kb_digest_core.cli", "--home", str(state_dir), "status", "--json"])
+        except Exception:
+            pass
+
+    return cmds
+
+
+def _plist_env_pythonpath(plist_path: Path) -> Optional[str]:
+    if not plist_path.is_file():
+        return None
+    try:
+        plist_data = plistlib.loads(plist_path.read_bytes())
+        py_path = str((plist_data.get("EnvironmentVariables") or {}).get("PYTHONPATH") or "").strip()
+        return py_path or None
+    except Exception:
+        return None
+
+
+def _run_cli_status(
+    config: Dict[str, Any],
+    state_dir: Path,
+    plist_path: Path,
+    timeout: float = CLI_TIMEOUT_SECONDS,
+) -> Optional[Dict[str, Any]]:
+    cmds = _resolve_cli_commands(config, state_dir, plist_path)
+    if not cmds:
+        return None
+    env = dict(os.environ)
+    env["PATH"] = _augmented_path()
+    env.setdefault("HOME", str(Path.home()))
+    plist_py = _plist_env_pythonpath(plist_path)
+    for cmd in cmds:
+        run_env = dict(env)
+        if len(cmd) >= 4 and cmd[2] == "-m" and cmd[3] == "kb_digest_core.cli" and plist_py:
+            run_env["PYTHONPATH"] = plist_py
+        try:
+            proc = subprocess.run(
+                cmd,
+                env=run_env,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+                text=True,
+                timeout=timeout,
+                check=False,
+            )
+        except (OSError, subprocess.TimeoutExpired):
+            continue
+        if proc.returncode != 0 or not proc.stdout.strip():
+            continue
+        try:
+            data = json.loads(proc.stdout)
+            if isinstance(data, dict):
+                return data
+        except ValueError:
+            continue
+    return None
+
+
+def _local_midnight(now: float) -> float:
+    dt = _dt.datetime.fromtimestamp(now, tz=_dt.timezone.utc).astimezone()
+    mid = dt.replace(hour=0, minute=0, second=0, microsecond=0)
+    return mid.timestamp()
+
+
+def _format_rel_time(ts: Optional[float], now: float) -> Tuple[str, str]:
+    if not ts or ts <= 0:
+        return "never", "无记录"
+    delta = max(0, int(now - ts))
+    if delta < 60:
+        return "just now", "刚刚"
+    if delta < 3600:
+        mins = max(1, delta // 60)
+        return "%dm ago" % mins, "%d 分钟前" % mins
+    if delta < 86400:
+        hrs = max(1, delta // 3600)
+        return "%dh ago" % hrs, "%d 小时前" % hrs
+    days = max(1, delta // 86400)
+    return "%dd ago" % days, "%d 天前" % days
+
+
+def _format_hhmm(ts: float) -> str:
+    try:
+        dt = _dt.datetime.fromtimestamp(ts, tz=_dt.timezone.utc).astimezone()
+        return dt.strftime("%H:%M")
+    except (ValueError, OSError, OverflowError):
+        return "--:--"
+
+
+def _format_mmdd(ts: float) -> str:
+    try:
+        dt = _dt.datetime.fromtimestamp(ts, tz=_dt.timezone.utc).astimezone()
+        return dt.strftime("%m-%d")
+    except (ValueError, OSError, OverflowError):
+        return "--"
+
+
+def _describe_mode(cfg: Dict[str, Any]) -> str:
+    ws = set(cfg.get("write_scope") or [])
+    cs = cfg.get("create_scope")
+    if not ws:
+        return "shadow"
+    if ws == {"personal"}:
+        return "personal"
+    if ws == {"cairn", "personal"}:
+        if isinstance(cs, list) and len(cs) == 0:
+            return "update-only"
+        if cs is None or set(cs) == {"cairn", "personal"}:
+            return "full"
+    return "custom"
+
+
+def _mode_label(mode: str) -> Tuple[str, str]:
+    low = str(mode or "").lower()
+    if low == "full":
+        return "full", "完整写入"
+    if low == "update-only":
+        return "update-only", "仅更新"
+    if low == "personal":
+        return "personal", "仅个人库"
+    if low == "shadow":
+        return "shadow", "影子模式"
+    return _clean_text(mode or "custom", 32), _clean_text(mode or "自定义", 32)
+
+
+def _scheduler_fallback(plist_path: Path) -> Dict[str, Any]:
+    if sys.platform != "darwin":
+        return {"platform": sys.platform, "status": "ok", "installed": False, "summary": sys.platform}
+    if not plist_path.is_file():
+        return {"platform": "darwin", "status": "warn", "installed": False, "summary": "plist not installed"}
+    label = DEFAULT_LAUNCHD_LABEL
+    cellar_issue = False
+    try:
+        plist_data = plistlib.loads(plist_path.read_bytes())
+        label = str(plist_data.get("Label") or DEFAULT_LAUNCHD_LABEL)
+        prog_args = plist_data.get("ProgramArguments") or []
+        if prog_args and isinstance(prog_args[0], str) and "/Cellar/python@" in prog_args[0]:
+            cellar_issue = True
+        env_py = str((plist_data.get("EnvironmentVariables") or {}).get("PYTHONPATH") or "")
+        if "/Cellar/" in env_py:
+            cellar_issue = True
+    except Exception:
+        pass
+    try:
+        proc = subprocess.run(
+            ["launchctl", "list", label],
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+            timeout=2.0,
+            check=False,
+        )
+        loaded = proc.returncode == 0
+        summary = "launchd %s (%s)" % (label, "loaded" if loaded else "not loaded")
+        if cellar_issue:
+            summary += "; Cellar path drift"
+        return {
+            "platform": "darwin",
+            "status": "ok" if (loaded and not cellar_issue) else "warn",
+            "installed": True,
+            "loaded": loaded,
+            "label": label,
+            "summary": summary,
+        }
+    except (OSError, subprocess.TimeoutExpired):
+        return {"platform": "darwin", "status": "warn", "installed": True, "loaded": False, "summary": "launchctl unavailable"}
+
+
+def _read_db_summary(state_dir: Path, today_start: float) -> Dict[str, Any]:
+    out: Dict[str, Any] = {
+        "paused_sessions": [],
+        "errored_sessions": [],
+        "recent_receipts": [],
+        "pending_publications": 0,
+        "runs_today": 0,
+        "applied_runs_today": 0,
+        "last_receipt_at": None,
+        "recent_conflicts": [],
+    }
+    db_path = state_dir / "state.sqlite3"
+    if not db_path.is_file() or db_path.is_symlink():
+        return out
+    try:
+        conn = sqlite3.connect(db_path.resolve().as_uri() + "?mode=ro", uri=True, timeout=2.0)
+    except sqlite3.Error:
+        return out
+    try:
+        tables = {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table'").fetchall()}
+        if "sessions" in tables:
+            for (raw,) in conn.execute("SELECT record FROM sessions ORDER BY updated DESC, key").fetchall():
+                try:
+                    rec = json.loads(raw)
+                except ValueError:
+                    continue
+                fail = rec.get("failure") if isinstance(rec.get("failure"), dict) else {}
+                if fail.get("paused"):
+                    out["paused_sessions"].append({
+                        "key": str(rec.get("key") or ""),
+                        "attempts": int(fail.get("attempts") or 0),
+                        "last_error": str(fail.get("last_error") or ""),
+                        "failed_at": float(fail.get("failed_at") or 0.0),
+                    })
+                elif rec.get("last_status") == "error":
+                    out["errored_sessions"].append({
+                        "key": str(rec.get("key") or ""),
+                        "attempts": int(fail.get("attempts") or 0),
+                        "last_error": str(fail.get("last_error") or ""),
+                        "failed_at": float(fail.get("failed_at") or 0.0),
+                    })
+        if "publications" in tables:
+            row = conn.execute("SELECT COUNT(*) FROM publications").fetchone()
+            out["pending_publications"] = int(row[0] if row else 0)
+        if "receipts" in tables:
+            rows = conn.execute("SELECT record FROM receipts ORDER BY rowid DESC LIMIT 200").fetchall()
+            parsed: List[Dict[str, Any]] = []
+            for (raw,) in rows:
+                try:
+                    rec = json.loads(raw)
+                    if isinstance(rec, dict):
+                        parsed.append(rec)
+                except ValueError:
+                    continue
+            out["recent_receipts"] = parsed[:20]
+            if parsed:
+                out["last_receipt_at"] = max((float(r.get("at") or 0.0) for r in parsed), default=0.0) or None
+            for rec in parsed:
+                at = float(rec.get("at") or 0.0)
+                st = str(rec.get("status") or "")
+                if at >= today_start:
+                    out["runs_today"] += 1
+                    if st == "applied":
+                        out["applied_runs_today"] += 1
+                if st in ("conflict", "partial-conflict"):
+                    out["recent_conflicts"].append(rec)
+    except sqlite3.Error:
+        pass
+    finally:
+        conn.close()
+    return out
+
+
+def _read_stderr_info(state_dir: Path) -> Dict[str, Any]:
+    path = state_dir / "launchd.stderr.log"
+    if not path.is_file() or path.is_symlink():
+        return {"bytes": 0, "mtime": 0.0, "tail": ""}
+    try:
+        st = path.stat()
+        size = int(st.st_size)
+        mtime = float(st.st_mtime)
+        tail = ""
+        if size > 0:
+            with path.open("rb") as fh:
+                if size > 2048:
+                    fh.seek(size - 2048)
+                chunk = fh.read().decode("utf-8", errors="replace")
+            lines = [ln.strip() for ln in chunk.splitlines() if ln.strip()]
+            tail = lines[-1] if lines else ""
+        return {"bytes": size, "mtime": mtime, "tail": _clean_text(tail, 160, fallback="")}
+    except OSError:
+        return {"bytes": 0, "mtime": 0.0, "tail": ""}
+
+
+def _read_audit_rows(state_dir: Path, since_ts: float) -> List[Dict[str, Any]]:
+    audit_dir = state_dir / "audit"
+    if not audit_dir.is_dir() or audit_dir.is_symlink():
+        return []
+    candidates: List[Tuple[str, Path]] = []
+    try:
+        for entry in audit_dir.iterdir():
+            if entry.is_symlink() or not entry.is_file():
+                continue
+            m = _AUDIT_FILE_RE.match(entry.name)
+            if m:
+                candidates.append((m.group(1), entry))
+    except OSError:
+        return []
+    candidates.sort(key=lambda item: item[0], reverse=True)
+    # Keep at most the 3 newest monthly files covering today and last 7 days.
+    rows: List[Dict[str, Any]] = []
+    seen = set()
+    for _, path in candidates[:3]:
+        try:
+            conn = sqlite3.connect(path.resolve().as_uri() + "?mode=ro", uri=True, timeout=2.0)
+        except sqlite3.Error:
+            continue
+        try:
+            conn.row_factory = sqlite3.Row
+            tables = {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table'").fetchall()}
+            if "kb_writes" not in tables:
+                continue
+            cols = {r[1] for r in conn.execute("PRAGMA table_info(kb_writes)").fetchall()}
+            wanted = [
+                c for c in ("id", "recorded_at", "batch_id", "trigger", "article_id", "revision", "action", "title", "folder")
+                if c in cols
+            ]
+            if not wanted or "recorded_at" not in wanted:
+                continue
+            sql = "SELECT %s FROM kb_writes WHERE recorded_at >= ? ORDER BY recorded_at DESC, id DESC LIMIT ?" % ", ".join(wanted)
+            for row in conn.execute(sql, (since_ts, MAX_AUDIT_ROWS)).fetchall():
+                item = dict(row)
+                key = (item.get("batch_id"), item.get("article_id"), item.get("revision"), item.get("recorded_at"))
+                if key in seen:
+                    continue
+                seen.add(key)
+                rows.append(item)
+        except sqlite3.Error:
+            continue
+        finally:
+            conn.close()
+    rows.sort(key=lambda r: (float(r.get("recorded_at") or 0.0), int(r.get("id") or 0)), reverse=True)
+    return rows[:MAX_AUDIT_ROWS]
+
+
+def _summarize_rows(rows: List[Dict[str, Any]]) -> Dict[str, Any]:
+    created = 0
+    updated = 0
+    other = 0
+    articles: List[str] = []
+    seen_articles = set()
+    for row in rows:
+        action = str(row.get("action") or "")
+        if action == "created":
+            created += 1
+        elif action == "updated":
+            updated += 1
+        else:
+            other += 1
+        aid = str(row.get("article_id") or "")
+        if aid and aid not in seen_articles:
+            seen_articles.add(aid)
+            articles.append(aid)
+    return {
+        "created": created,
+        "updated": updated,
+        "other": other,
+        "total": len(rows),
+        "articles": articles,
+    }
+
+
+def _short_article_label(row: Dict[str, Any]) -> str:
+    title = _clean_text(row.get("title") or "", 80, fallback="")
+    if title:
+        return title
+    aid = str(row.get("article_id") or "")
+    _, _, rel = aid.partition(":")
+    stem = Path(rel or aid).stem
+    return _clean_text(stem or aid or "article", 80)
+
+
+def _article_namespace(row: Dict[str, Any]) -> str:
+    aid = str(row.get("article_id") or "")
+    ns, sep, _ = aid.partition(":")
+    if sep and ns in ("cairn", "personal"):
+        return ns
+    folder = str(row.get("folder") or "")
+    if folder.startswith("cairn"):
+        return "cairn"
+    if folder.startswith("personal"):
+        return "personal"
+    return "kb"
+
+
+def _short_session_key(key: str) -> str:
+    text = str(key or "").strip()
+    if len(text) <= 28:
+        return _clean_text(text, 64, fallback="session")
+    head, sep, tail = text.partition(":")
+    if sep and len(tail) > 16:
+        return _clean_text("%s:%s...%s" % (head, tail[:6], tail[-6:]), 64)
+    return _clean_text(text[:14] + "..." + text[-10:], 64)
+
+
+def _action_label(action: str) -> Tuple[str, str]:
+    low = str(action or "").lower()
+    if low == "created":
+        return "Created", "新建"
+    if low == "updated":
+        return "Updated", "更新"
+    if low == "archived":
+        return "Archived", "归档"
+    return "Changed", "变更"
+
+
+def _build_notifications(
+    *,
+    state_dir: Path,
+    now: float,
+    enabled: bool,
+    notify_on_writes: bool,
+    notify_on_alerts: bool,
+    active_alerts: List[Dict[str, Any]],
+    paused_sessions: List[Dict[str, Any]],
+    errored_sessions: List[Dict[str, Any]],
+    recent_conflicts: List[Dict[str, Any]],
+    audit_rows: List[Dict[str, Any]],
+    stderr_info: Dict[str, Any],
+    scheduler_unhealthy: bool,
+    scheduler_summary: str,
+    pending_publications: int,
+) -> List[Dict[str, Any]]:
+    state_path = state_dir / NOTIFY_STATE_FILENAME
+    prev, is_first_run = _load_notify_state(state_path)
+    prev = prev or {}
+
+    prev_audit_ts = float(prev.get("last_audit_ts") or 0.0)
+    prev_receipt_ts = float(prev.get("last_receipt_ts") or 0.0)
+    seen_batches = [str(x) for x in (prev.get("seen_batch_ids") or []) if x]
+    seen_batch_set = set(seen_batches)
+    prev_paused_sigs = set(str(x) for x in (prev.get("seen_paused_sigs") or []) if x)
+    prev_error_sigs = set(str(x) for x in (prev.get("seen_error_sigs") or []) if x)
+    prev_stderr_sig = str(prev.get("stderr_sig") or "")
+    prev_scheduler_bad = bool(prev.get("scheduler_unhealthy", False))
+    prev_pending_pub = int(prev.get("pending_publications") or 0)
+    prev_enabled = prev.get("was_enabled")
+    prev_unhealthy = bool(prev.get("was_unhealthy", False))
+
+    notifications: List[Dict[str, Any]] = []
+
+    current_paused_sigs = set()
+    for item in paused_sessions:
+        sig = "%s|%s|%s" % (item.get("key") or "", int(item.get("failed_at") or 0), int(item.get("attempts") or 0))
+        current_paused_sigs.add(sig)
+
+    current_error_sigs = set()
+    for item in errored_sessions:
+        sig = "%s|%s|%s" % (item.get("key") or "", int(item.get("failed_at") or 0), int(item.get("attempts") or 0))
+        current_error_sigs.add(sig)
+
+    stderr_bytes = int(stderr_info.get("bytes") or 0)
+    stderr_mtime = int(stderr_info.get("mtime") or 0)
+    stderr_sig = ("%d|%d" % (stderr_bytes, stderr_mtime)) if stderr_bytes > 0 else ""
+
+    is_unhealthy = bool(active_alerts)
+
+    if notify_on_alerts:
+        # Critical unresolved alerts fire even on first run so the user sees them immediately.
+        for item in paused_sessions:
+            sig = "%s|%s|%s" % (item.get("key") or "", int(item.get("failed_at") or 0), int(item.get("attempts") or 0))
+            if sig not in prev_paused_sigs:
+                short_key = _short_session_key(str(item.get("key") or ""))
+                err = _clean_text(item.get("last_error") or "repeated failures", 180)
+                attempts = int(item.get("attempts") or 0)
+                notifications.append({
+                    "id": _safe_id("paused:" + sig),
+                    "type": "kb-digest.session-paused",
+                    "severity": "error",
+                    "category": _loc("Session Paused", "会话熔断", 60),
+                    "title": _loc("KB Digest session paused", "知识库整理会话已熔断", 240),
+                    "body": _loc(
+                        "%s paused after %d attempts: %s. Run kb-digest retry --all-paused." % (short_key, attempts, err),
+                        "%s 连续失败 %d 次已暂停：%s。请运行 kb-digest retry --all-paused。" % (short_key, attempts, err),
+                        480,
+                    ),
+                    "createdAt": float(item.get("failed_at") or now) if float(item.get("failed_at") or 0) > 0 else now,
+                })
+
+        if scheduler_unhealthy and (is_first_run or not prev_scheduler_bad):
+            detail = _clean_text(scheduler_summary or "scheduler inactive", 200)
+            notifications.append({
+                "id": _safe_id("health:scheduler:%d" % int(now // 3600)),
+                "type": "kb-digest.health-alert",
+                "severity": "error",
+                "category": _loc("Health Alert", "运行异常", 60),
+                "title": _loc("Background scheduler needs attention", "后台定时任务异常", 240),
+                "body": _loc(
+                    "%s. Run kb-digest install to repair." % detail,
+                    "%s。请运行 kb-digest install 修复。" % detail,
+                    480,
+                ),
+                "createdAt": now,
+            })
+
+        if stderr_bytes > 0 and (is_first_run or (stderr_sig != prev_stderr_sig and stderr_bytes > 0)):
+            tail = _clean_text(stderr_info.get("tail") or ("%d bytes logged" % stderr_bytes), 200)
+            notifications.append({
+                "id": _safe_id("health:stderr:%s" % stderr_sig),
+                "type": "kb-digest.health-alert",
+                "severity": "error",
+                "category": _loc("Health Alert", "运行异常", 60),
+                "title": _loc("KB Digest logged stderr errors", "后台日志出现报错", 240),
+                "body": _loc(
+                    "launchd.stderr.log (%d B): %s" % (stderr_bytes, tail),
+                    "launchd.stderr.log（%d B）：%s" % (stderr_bytes, tail),
+                    480,
+                ),
+                "createdAt": float(stderr_mtime) if stderr_mtime > 0 else now,
+            })
+
+        if pending_publications > 0 and (is_first_run or pending_publications > prev_pending_pub):
+            notifications.append({
+                "id": _safe_id("health:pending:%d:%d" % (pending_publications, int(now // 3600))),
+                "type": "kb-digest.health-alert",
+                "severity": "error",
+                "category": _loc("Health Alert", "运行异常", 60),
+                "title": _loc("Uncommitted KB publications pending", "存在未完成的待发布写入", 240),
+                "body": _loc(
+                    "%d staged publication(s) waiting for recovery. Run kb-digest doctor." % pending_publications,
+                    "有 %d 条待发布写入等待恢复，请运行 kb-digest doctor。" % pending_publications,
+                    480,
+                ),
+                "createdAt": now,
+            })
+
+        if not is_first_run:
+            for item in errored_sessions:
+                sig = "%s|%s|%s" % (item.get("key") or "", int(item.get("failed_at") or 0), int(item.get("attempts") or 0))
+                if sig not in prev_error_sigs:
+                    short_key = _short_session_key(str(item.get("key") or ""))
+                    err = _clean_text(item.get("last_error") or "digest error", 180)
+                    notifications.append({
+                        "id": _safe_id("warn:err:" + sig),
+                        "type": "kb-digest.run-warning",
+                        "severity": "warning",
+                        "category": _loc("Run Warning", "运行提醒", 60),
+                        "title": _loc("KB Digest run retrying after error", "整理任务出错，正在退避重试", 240),
+                        "body": _loc(
+                            "%s failed and backed off: %s" % (short_key, err),
+                            "%s 执行失败并进入退避：%s" % (short_key, err),
+                            480,
+                        ),
+                        "createdAt": float(item.get("failed_at") or now) if float(item.get("failed_at") or 0) > 0 else now,
+                    })
+
+            for rec in recent_conflicts:
+                at = float(rec.get("at") or 0.0)
+                if at <= prev_receipt_ts:
+                    continue
+                job_id = str(rec.get("job") or int(at))
+                st = str(rec.get("status") or "conflict")
+                notifications.append({
+                    "id": _safe_id("warn:conflict:" + job_id),
+                    "type": "kb-digest.run-warning",
+                    "severity": "warning",
+                    "category": _loc("Write Conflict", "写入冲突", 60),
+                    "title": _loc("KB write conflict skipped", "检测到写入冲突，已安全跳过", 240),
+                    "body": _loc(
+                        "Status: %s. External edit detected; next tick will retry safely." % st,
+                        "状态：%s。检测到外部修改，将在下一轮安全重试。" % st,
+                        480,
+                    ),
+                    "createdAt": at if at > 0 else now,
+                })
+
+            if prev_enabled is True and not enabled:
+                notifications.append({
+                    "id": _safe_id("warn:disabled:%d" % int(now)),
+                    "type": "kb-digest.run-warning",
+                    "severity": "warning",
+                    "category": _loc("Paused", "已暂停", 60),
+                    "title": _loc("KB Digest background runs paused", "知识库自动整理已暂停", 240),
+                    "body": _loc(
+                        "Disabled in config.json. Cursors are preserved; run kb-digest enable to resume.",
+                        "配置已暂停，游标已保留；运行 kb-digest enable 可随时恢复。",
+                        480,
+                    ),
+                    "createdAt": now,
+                })
+
+            if prev_unhealthy and not is_unhealthy and enabled:
+                notifications.append({
+                    "id": _safe_id("recovered:%d" % int(now)),
+                    "type": "kb-digest.health-recovered",
+                    "severity": "success",
+                    "category": _loc("Recovered", "状态恢复", 60),
+                    "title": _loc("KB Digest returned to healthy", "知识库整理已恢复正常", 240),
+                    "body": _loc(
+                        "All active errors, pauses, and scheduler warnings are cleared.",
+                        "先前的异常、熔断和调度告警均已清除。",
+                        480,
+                    ),
+                    "createdAt": now,
+                })
+
+    max_audit_ts = max((float(r.get("recorded_at") or 0.0) for r in audit_rows), default=prev_audit_ts)
+    new_batch_ids: List[str] = []
+
+    if is_first_run:
+        # Seed historical write watermarks on first run so existing history never floods.
+        for row in audit_rows:
+            bid = str(row.get("batch_id") or "")
+            if bid and bid not in seen_batch_set:
+                seen_batch_set.add(bid)
+                new_batch_ids.append(bid)
+    else:
+        grouped: Dict[str, List[Dict[str, Any]]] = {}
+        for row in audit_rows:
+            bid = str(row.get("batch_id") or "")
+            ts = float(row.get("recorded_at") or 0.0)
+            if bid and bid in seen_batch_set:
+                continue
+            if not bid and ts <= prev_audit_ts:
+                continue
+            if ts <= prev_audit_ts and not bid:
+                continue
+            group_key = bid or ("ts:%d" % int(ts))
+            grouped.setdefault(group_key, []).append(row)
+        ordered_batches = sorted(
+            grouped.items(),
+            key=lambda kv: max(float(r.get("recorded_at") or 0.0) for r in kv[1]),
+            reverse=True,
+        )
+        for bid, b_rows in ordered_batches:
+            if bid not in seen_batch_set:
+                seen_batch_set.add(bid)
+                new_batch_ids.append(bid)
+        if notify_on_writes:
+            for bid, b_rows in ordered_batches[:MAX_BATCH_NOTIFICATIONS]:
+                summary = _summarize_rows(b_rows)
+                batch_ts = max(float(r.get("recorded_at") or 0.0) for r in b_rows) or now
+                titles = []
+                seen_titles = set()
+                for r in b_rows:
+                    label = _short_article_label(r)
+                    if label not in seen_titles:
+                        seen_titles.add(label)
+                        titles.append(label)
+                shown_titles = ", ".join(titles[:3])
+                extra_n = max(0, len(titles) - 3)
+                en_parts = []
+                zh_parts = []
+                if summary["created"] > 0:
+                    en_parts.append("%d created" % summary["created"])
+                    zh_parts.append("新建 %d" % summary["created"])
+                if summary["updated"] > 0:
+                    en_parts.append("%d updated" % summary["updated"])
+                    zh_parts.append("更新 %d" % summary["updated"])
+                if summary["other"] > 0:
+                    en_parts.append("%d changed" % summary["other"])
+                    zh_parts.append("变更 %d" % summary["other"])
+                en_counts = ", ".join(en_parts) or ("%d write(s)" % summary["total"])
+                zh_counts = "，".join(zh_parts) or ("写入 %d 项" % summary["total"])
+                en_extra = (" (+%d more)" % extra_n) if extra_n else ""
+                zh_extra = (" 等 %d 篇" % len(titles)) if extra_n else ""
+                notifications.append({
+                    "id": _safe_id("write:" + bid),
+                    "type": "kb-digest.kb-written",
+                    "severity": "success",
+                    "category": _loc("KB Updated", "知识库更新", 60),
+                    "title": _loc(
+                        "KB updated (%s)" % en_counts,
+                        "知识库已更新（%s）" % zh_counts,
+                        240,
+                    ),
+                    "body": _loc(
+                        "%s%s" % (shown_titles, en_extra),
+                        "%s%s" % (shown_titles, zh_extra),
+                        480,
+                    ),
+                    "createdAt": batch_ts,
+                })
+
+    max_receipt_ts = max(
+        [prev_receipt_ts] + [float(r.get("at") or 0.0) for r in recent_conflicts]
+    )
+    merged_batches = (new_batch_ids + seen_batches)[:MAX_SEEN_BATCH_IDS]
+    next_state = {
+        "version": 1,
+        "last_audit_ts": max(prev_audit_ts, max_audit_ts),
+        "last_receipt_ts": max_receipt_ts,
+        "seen_batch_ids": merged_batches,
+        "seen_paused_sigs": sorted(current_paused_sigs)[:MAX_SEEN_KEYS],
+        "seen_error_sigs": sorted(current_error_sigs)[:MAX_SEEN_KEYS],
+        "stderr_sig": stderr_sig,
+        "scheduler_unhealthy": scheduler_unhealthy,
+        "pending_publications": pending_publications,
+        "was_enabled": enabled,
+        "was_unhealthy": is_unhealthy,
+        "updated_at": now,
+    }
+    try:
+        _atomic_write_json(state_path, next_state)
+    except OSError as exc:
+        print("kb-digest-meterlark: failed to persist notify state: %s" % exc, file=sys.stderr)
+
+    return notifications[:MAX_NOTIFICATIONS]
+
+
+def build_document(
+    request: Optional[Dict[str, Any]] = None,
+    *,
+    now: Optional[float] = None,
+    plist_path: Optional[Path] = None,
+) -> Dict[str, Any]:
+    req = request if isinstance(request, dict) else {}
+    plugin_id = str(req.get("pluginID") or PLUGIN_ID).strip() or PLUGIN_ID
+    config = req.get("configuration") if isinstance(req.get("configuration"), dict) else {}
+    notify_on_writes = bool(config.get("notifyOnWrites", True))
+    notify_on_alerts = bool(config.get("notifyOnAlerts", True))
+    now_ts = float(time.time() if now is None else now)
+    today_start = _local_midnight(now_ts)
+    week_start = now_ts - 7.0 * 86400.0
+    state_dir = _resolve_state_dir(config)
+    eff_plist = plist_path if plist_path is not None else DEFAULT_PLIST_PATH
+
+    cfg_path = state_dir / "config.json"
+    if not cfg_path.is_file():
+        return {
+            "protocolVersion": PROTOCOL_VERSION,
+            "pluginID": plugin_id,
+            "lifecycle": {
+                "kind": "unavailable",
+                "message": _text_payload(
+                    "Run kb-digest setup to initialize ~/.kb-digest/",
+                    "请先运行 kb-digest setup 初始化 ~/.kb-digest/",
+                ),
+            },
+            "blocks": [],
+            "notifications": [],
+        }
+
+    cfg_data: Dict[str, Any] = {}
+    config_error = ""
+    try:
+        loaded = json.loads(cfg_path.read_text(encoding="utf-8"))
+        if isinstance(loaded, dict):
+            cfg_data = loaded
+        else:
+            config_error = "config.json is not a JSON object"
+    except Exception as exc:
+        config_error = _clean_text(exc, 160, fallback="unreadable config.json")
+
+    status_data = _run_cli_status(config, state_dir, eff_plist)
+    db_info = _read_db_summary(state_dir, today_start)
+    stderr_info = _read_stderr_info(state_dir)
+    audit_rows = _read_audit_rows(state_dir, week_start)
+    today_rows = [r for r in audit_rows if float(r.get("recorded_at") or 0.0) >= today_start]
+    today_summary = _summarize_rows(today_rows)
+    week_summary = _summarize_rows(audit_rows)
+
+    if status_data is not None:
+        enabled = bool(status_data.get("enabled", True))
+        mode = str(status_data.get("mode") or _describe_mode(cfg_data))
+        due: Optional[int] = int(status_data.get("due", status_data.get("due_discovered", 0)) or 0)
+        up_to_date: Optional[int] = int(status_data.get("up_to_date") or 0)
+        backed_off = int(status_data.get("backed_off") or 0)
+        pending_publications = int(status_data.get("pending_publications") or 0)
+        sched = status_data.get("scheduler") if isinstance(status_data.get("scheduler"), dict) else _scheduler_fallback(eff_plist)
+        # Prefer db_info for failed_at signatures while honoring CLI lists if db_info is empty.
+        paused_sessions = db_info["paused_sessions"] or list(status_data.get("paused_sessions") or [])
+        errored_sessions = db_info["errored_sessions"] or list(status_data.get("errored_sessions") or [])
+        cli_activity = status_data.get("activity") if isinstance(status_data.get("activity"), dict) else {}
+        cli_today = cli_activity.get("today") if isinstance(cli_activity.get("today"), dict) else {}
+        runs_today = int(cli_today.get("runs") if cli_today.get("runs") is not None else db_info["runs_today"])
+        if not audit_rows and cli_today:
+            today_summary = {
+                "created": int(cli_today.get("created") or 0),
+                "updated": int(cli_today.get("updated") or 0),
+                "other": int(cli_today.get("other") or 0),
+                "total": int(cli_today.get("total") or 0),
+                "articles": list(cli_today.get("articles") or []),
+            }
+            cli_week = cli_activity.get("last_7d") if isinstance(cli_activity.get("last_7d"), dict) else {}
+            if cli_week:
+                week_summary = {
+                    "created": int(cli_week.get("created") or 0),
+                    "updated": int(cli_week.get("updated") or 0),
+                    "other": int(cli_week.get("other") or 0),
+                    "total": int(cli_week.get("total") or 0),
+                    "articles": list(cli_week.get("articles") or []),
+                }
+    else:
+        enabled = bool(cfg_data.get("enabled", True))
+        mode = _describe_mode(cfg_data)
+        due = None
+        up_to_date = None
+        backed_off = 0
+        pending_publications = int(db_info["pending_publications"])
+        sched = _scheduler_fallback(eff_plist)
+        paused_sessions = db_info["paused_sessions"]
+        errored_sessions = db_info["errored_sessions"]
+        runs_today = int(db_info["runs_today"])
+
+    sched_status = str(sched.get("status") or "ok")
+    sched_summary = _clean_text(sched.get("summary") or sched_status, 180)
+    scheduler_unhealthy = enabled and sched_status != "ok"
+    stderr_bytes = int(stderr_info.get("bytes") or 0)
+    last_receipt_at = db_info.get("last_receipt_at")
+    recent_conflicts = list(db_info.get("recent_conflicts") or [])
+    today_conflicts = [r for r in recent_conflicts if float(r.get("at") or 0.0) >= today_start]
+
+    active_alerts: List[Dict[str, Any]] = []
+    if config_error:
+        active_alerts.append({
+            "id": "alert_config",
+            "label_en": "Config error",
+            "label_zh": "配置异常",
+            "msg_en": config_error,
+            "msg_zh": config_error,
+        })
+    if paused_sessions:
+        first_p = paused_sessions[0]
+        p_key = _short_session_key(str(first_p.get("key") or ""))
+        active_alerts.append({
+            "id": "alert_paused",
+            "label_en": "%d paused session(s)" % len(paused_sessions),
+            "label_zh": "%d 个会话已熔断" % len(paused_sessions),
+            "msg_en": "%s · retry needed" % p_key,
+            "msg_zh": "%s · 需执行 retry" % p_key,
+        })
+    if errored_sessions:
+        first_e = errored_sessions[0]
+        e_key = _short_session_key(str(first_e.get("key") or ""))
+        active_alerts.append({
+            "id": "alert_errored",
+            "label_en": "%d retrying session(s)" % len(errored_sessions),
+            "label_zh": "%d 个会话退避重试" % len(errored_sessions),
+            "msg_en": e_key,
+            "msg_zh": e_key,
+        })
+    if scheduler_unhealthy:
+        active_alerts.append({
+            "id": "alert_scheduler",
+            "label_en": "Scheduler",
+            "label_zh": "定时调度异常",
+            "msg_en": sched_summary,
+            "msg_zh": sched_summary,
+        })
+    if stderr_bytes > 0:
+        tail = _clean_text(stderr_info.get("tail") or ("%d B" % stderr_bytes), 120)
+        active_alerts.append({
+            "id": "alert_stderr",
+            "label_en": "Stderr (%d B)" % stderr_bytes,
+            "label_zh": "错误日志 (%d B)" % stderr_bytes,
+            "msg_en": tail,
+            "msg_zh": tail,
+        })
+    if pending_publications > 0:
+        active_alerts.append({
+            "id": "alert_pending_pub",
+            "label_en": "Pending writes",
+            "label_zh": "待恢复写入",
+            "msg_en": "%d staged" % pending_publications,
+            "msg_zh": "%d 条未完成" % pending_publications,
+        })
+    if today_conflicts:
+        active_alerts.append({
+            "id": "alert_conflict",
+            "label_en": "Write conflict",
+            "label_zh": "写入冲突",
+            "msg_en": "%d skipped today" % len(today_conflicts),
+            "msg_zh": "今日跳过 %d 次" % len(today_conflicts),
+        })
+
+    # Compute status tile & header badge.
+    mode_en, mode_zh = _mode_label(mode)
+    rel_en, rel_zh = _format_rel_time(last_receipt_at, now_ts)
+    if config_error or paused_sessions or scheduler_unhealthy or stderr_bytes > 0 or pending_publications > 0:
+        status_en, status_zh = "Attention", "需关注"
+        badge_kind, badge_icon = "alert", "exclamationmark.triangle.fill"
+        badge_en, badge_zh = "Attention", "需关注"
+    elif not enabled:
+        status_en, status_zh = "Paused", "已暂停"
+        badge_kind, badge_icon = "disabled", "pause.circle.fill"
+        badge_en, badge_zh = "Paused", "已暂停"
+    elif errored_sessions or today_conflicts:
+        status_en, status_zh = "Retrying", "重试中"
+        badge_kind, badge_icon = "alert", "arrow.triangle.2.circlepath.circle.fill"
+        badge_en, badge_zh = "Warning", "有提醒"
+    elif mode == "shadow":
+        status_en, status_zh = "Shadow", "影子模式"
+        badge_kind, badge_icon = "normal", "eye.circle.fill"
+        badge_en, badge_zh = "Dry-run", "仅演练"
+    else:
+        status_en, status_zh = "Running", "运行中"
+        badge_kind, badge_icon = "normal", "checkmark.circle.fill"
+        badge_en, badge_zh = "Healthy", "健康"
+
+    if active_alerts:
+        status_detail_en = active_alerts[0]["label_en"]
+        status_detail_zh = active_alerts[0]["label_zh"]
+    elif last_receipt_at:
+        status_detail_en = "%s · %s" % (mode_en, rel_en)
+        status_detail_zh = "%s · %s" % (mode_zh, rel_zh)
+    else:
+        status_detail_en = "%s · waiting" % mode_en
+        status_detail_zh = "%s · 等待运行" % mode_zh
+
+    today_total = int(today_summary["total"])
+    today_created = int(today_summary["created"])
+    today_updated = int(today_summary["updated"])
+    if today_total > 0:
+        today_detail_en = "%d created · %d updated" % (today_created, today_updated)
+        today_detail_zh = "新建 %d · 更新 %d" % (today_created, today_updated)
+    elif runs_today > 0:
+        today_detail_en = "%d run(s) · no writes" % runs_today
+        today_detail_zh = "运行 %d 次 · 无写入" % runs_today
+    else:
+        today_detail_en = "No writes yet"
+        today_detail_zh = "今日暂无写入"
+
+    if due is None:
+        queue_primary: Dict[str, Any] = {
+            "kind": "text",
+            "display": _text_payload("--", "--"),
+        }
+        queue_detail_en = "CLI unavailable"
+        queue_detail_zh = "CLI 暂不可用"
+    else:
+        queue_primary = {
+            "kind": "integer",
+            "value": due,
+            "display": _text_payload("%d" % due, "%d" % due),
+        }
+        if paused_sessions or backed_off > 0:
+            q_en = []
+            q_zh = []
+            if paused_sessions:
+                q_en.append("%d paused" % len(paused_sessions))
+                q_zh.append("%d 熔断" % len(paused_sessions))
+            if backed_off > 0:
+                q_en.append("%d backoff" % backed_off)
+                q_zh.append("%d 退避" % backed_off)
+            queue_detail_en = " · ".join(q_en)
+            queue_detail_zh = " · ".join(q_zh)
+        else:
+            queue_detail_en = "%d up to date" % int(up_to_date or 0)
+            queue_detail_zh = "%d 已同步" % int(up_to_date or 0)
+
+    week_total = int(week_summary["total"])
+    week_created = int(week_summary["created"])
+    week_updated = int(week_summary["updated"])
+    week_detail_en = "%d created · %d updated" % (week_created, week_updated)
+    week_detail_zh = "新建 %d · 更新 %d" % (week_created, week_updated)
+
+    overview_block = {
+        "type": "metricGrid",
+        "id": "overview",
+        "title": _text_payload("Overview", "今日概览"),
+        "columns": 2,
+        "tiles": [
+            {
+                "id": "status",
+                "header": _text_payload("Status", "运行状态"),
+                "primary": {"kind": "text", "display": _text_payload(status_en, status_zh)},
+                "detail": _text_payload(status_detail_en, status_detail_zh),
+            },
+            {
+                "id": "today",
+                "header": _text_payload("Today's KB", "今日产出"),
+                "primary": {"kind": "integer", "value": today_total, "display": _text_payload("%d" % today_total, "%d 篇" % today_total)},
+                "detail": _text_payload(today_detail_en, today_detail_zh),
+            },
+            {
+                "id": "queue",
+                "header": _text_payload("Queue Due", "待消化"),
+                "primary": queue_primary,
+                "detail": _text_payload(queue_detail_en, queue_detail_zh),
+            },
+            {
+                "id": "last_7d",
+                "header": _text_payload("Last 7d", "近 7 天"),
+                "primary": {"kind": "integer", "value": week_total, "display": _text_payload("%d" % week_total, "%d 篇" % week_total)},
+                "detail": _text_payload(week_detail_en, week_detail_zh),
+            },
+        ],
+    }
+
+    # Build concise daily_activity rows: alerts first, then today's distinct KB writes.
+    items: List[Dict[str, Any]] = []
+    for alert in active_alerts:
+        if len(items) >= MAX_PROGRESS_ROWS:
+            break
+        items.append({
+            "type": "status",
+            "id": alert["id"],
+            "label": _text_payload(alert["label_en"], alert["label_zh"], 120),
+            "message": _text_payload(alert["msg_en"], alert["msg_zh"], 180),
+            "status": {"kind": "alert", "text": _text_payload("Alert", "异常")},
+        })
+
+    # Deduplicate today's articles newest-first.
+    distinct_today: List[Dict[str, Any]] = []
+    seen_today = set()
+    for row in today_rows:
+        aid = str(row.get("article_id") or "")
+        key = aid or _short_article_label(row)
+        if key in seen_today:
+            continue
+        seen_today.add(key)
+        distinct_today.append(row)
+
+    slots_for_articles = max(0, MAX_PROGRESS_ROWS - len(items))
+    shown_limit = min(MAX_TODAY_ARTICLE_ROWS, slots_for_articles)
+    if len(distinct_today) > shown_limit and shown_limit > 1:
+        # Reserve one slot for the "+N more" summary row when overflowing.
+        shown_limit -= 1
+    for idx, row in enumerate(distinct_today[:shown_limit]):
+        label = _short_article_label(row)
+        act_en, act_zh = _action_label(str(row.get("action") or ""))
+        ns = _article_namespace(row)
+        hhmm = _format_hhmm(float(row.get("recorded_at") or now_ts))
+        items.append({
+            "type": "value",
+            "id": _safe_id("art_%d" % idx),
+            "label": _text_payload(label, label, 120),
+            "value": _text_payload("%s · %s · %s" % (act_en, ns, hhmm), "%s · %s · %s" % (act_zh, ns, hhmm), 120),
+            "status": {"kind": "normal", "text": _text_payload(act_en, act_zh)},
+        })
+
+    remaining_today = len(distinct_today) - shown_limit
+    if remaining_today > 0 and len(items) < MAX_PROGRESS_ROWS:
+        items.append({
+            "type": "status",
+            "id": "today_more",
+            "label": _text_payload("More today", "今日其余"),
+            "message": _text_payload("+%d more article(s)" % remaining_today, "另有 %d 篇写入" % remaining_today),
+            "status": {"kind": "normal", "text": _text_payload("Info", "汇总")},
+        })
+
+    if not items:
+        if not enabled:
+            items.append({
+                "type": "status",
+                "id": "paused_state",
+                "label": _text_payload("Scheduler", "后台调度"),
+                "message": _text_payload("Paused in config", "已在配置中暂停"),
+                "status": {"kind": "disabled", "text": _text_payload("Paused", "已暂停")},
+            })
+        else:
+            sched_en = "Active" if sched_status == "ok" else sched_summary
+            sched_zh = "运行正常" if sched_status == "ok" else sched_summary
+            items.append({
+                "type": "status",
+                "id": "scheduler_ok",
+                "label": _text_payload("Scheduler", "后台调度"),
+                "message": _text_payload(sched_en, sched_zh),
+                "status": {"kind": "normal", "text": _text_payload("OK", "正常")},
+            })
+        if audit_rows:
+            latest_ts = float(audit_rows[0].get("recorded_at") or 0.0)
+            latest_title = _short_article_label(audit_rows[0])
+            mmdd = _format_mmdd(latest_ts)
+            items.append({
+                "type": "status",
+                "id": "last_write",
+                "label": _text_payload("Latest write", "最近写入"),
+                "message": _text_payload("%s · %s" % (mmdd, latest_title), "%s · %s" % (mmdd, latest_title), 140),
+                "status": {"kind": "normal", "text": _text_payload("OK", "正常")},
+            })
+        else:
+            items.append({
+                "type": "status",
+                "id": "today_empty",
+                "label": _text_payload("Today's writes", "今日写入"),
+                "message": _text_payload(
+                    "%d run(s), no new notes" % runs_today if runs_today > 0 else "Waiting for idle sessions",
+                    "运行 %d 次，暂无新写入" % runs_today if runs_today > 0 else "等待会话空闲触发",
+                ),
+                "status": {"kind": "noData", "text": _text_payload("Idle", "空闲")},
+            })
+
+    subtitle_en = "Last run: %s" % rel_en if last_receipt_at else "No runs recorded yet"
+    subtitle_zh = "上次运行：%s" % rel_zh if last_receipt_at else "暂无运行记录"
+    if status_data is None:
+        subtitle_en += " · fallback read"
+        subtitle_zh += " · 降级直读"
+
+    activity_block = {
+        "type": "progressList",
+        "id": "daily_activity",
+        "header": {
+            "title": _text_payload("Health & Today's KB", "运行健康与今日动态"),
+            "subtitle": _text_payload(subtitle_en, subtitle_zh),
+            "trailingStatus": {
+                "status": {"kind": badge_kind, "text": _text_payload(badge_en, badge_zh)},
+                "systemImage": badge_icon,
+            },
+        },
+        "items": items[:MAX_PROGRESS_ROWS],
+    }
+
+    notifications = _build_notifications(
+        state_dir=state_dir,
+        now=now_ts,
+        enabled=enabled,
+        notify_on_writes=notify_on_writes,
+        notify_on_alerts=notify_on_alerts,
+        active_alerts=active_alerts,
+        paused_sessions=paused_sessions,
+        errored_sessions=errored_sessions,
+        recent_conflicts=recent_conflicts,
+        audit_rows=audit_rows,
+        stderr_info=stderr_info,
+        scheduler_unhealthy=scheduler_unhealthy,
+        scheduler_summary=sched_summary,
+        pending_publications=pending_publications,
+    )
+
+    return {
+        "protocolVersion": PROTOCOL_VERSION,
+        "pluginID": plugin_id,
+        "lifecycle": {"kind": "ready"},
+        "blocks": [overview_block, activity_block],
+        "notifications": notifications,
+    }
+
+
+def main() -> int:
+    raw = sys.stdin.read()
+    request: Dict[str, Any] = {}
+    if raw.strip():
+        try:
+            decoded = json.loads(raw)
+            if isinstance(decoded, dict):
+                request = decoded
+        except ValueError as exc:
+            print("kb-digest-meterlark: invalid request JSON: %s" % exc, file=sys.stderr)
+            return 2
+    document = build_document(request)
+    sys.stdout.write(json.dumps(document, ensure_ascii=False))
+    sys.stdout.flush()
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

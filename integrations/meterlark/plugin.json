@@ -1,0 +1,82 @@
+{
+  "manifestVersion": 1,
+  "id": "com.xingyu.kb-digest",
+  "displayName": {
+    "fallback": "KB Digest",
+    "translations": {
+      "zh-Hans": "知识库整理"
+    }
+  },
+  "version": "1.0.0",
+  "protocolVersion": 1,
+  "transport": "stdio-json",
+  "capabilities": [
+    "dashboard"
+  ],
+  "entrypoint": "bin/kb-digest-meterlark",
+  "configuration": {
+    "version": 1,
+    "title": {
+      "fallback": "KB Digest Settings",
+      "translations": {
+        "zh-Hans": "知识库整理设置"
+      }
+    },
+    "description": {
+      "fallback": "Optional overrides. Leave paths blank to use ~/.kb-digest and your installed kb-digest CLI automatically.",
+      "translations": {
+        "zh-Hans": "可选覆盖项。路径留空时自动使用 ~/.kb-digest 与本机安装的 kb-digest CLI。"
+      }
+    },
+    "fields": [
+      {
+        "id": "homeDir",
+        "label": {
+          "fallback": "KB Digest home directory",
+          "translations": {
+            "zh-Hans": "状态目录"
+          }
+        },
+        "kind": "text",
+        "required": false,
+        "placeholder": "~/.kb-digest"
+      },
+      {
+        "id": "cliPath",
+        "label": {
+          "fallback": "kb-digest CLI path",
+          "translations": {
+            "zh-Hans": "kb-digest CLI 路径"
+          }
+        },
+        "kind": "text",
+        "required": false,
+        "placeholder": "~/.local/bin/kb-digest"
+      },
+      {
+        "id": "notifyOnWrites",
+        "label": {
+          "fallback": "Notify when KB articles are written",
+          "translations": {
+            "zh-Hans": "知识库写入新内容时通知"
+          }
+        },
+        "kind": "boolean",
+        "required": false,
+        "defaultValue": true
+      },
+      {
+        "id": "notifyOnAlerts",
+        "label": {
+          "fallback": "Notify on errors, pauses, and recovery",
+          "translations": {
+            "zh-Hans": "异常、熔断与恢复时通知"
+          }
+        },
+        "kind": "boolean",
+        "required": false,
+        "defaultValue": true
+      }
+    ]
+  }
+}
